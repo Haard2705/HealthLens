@@ -1,0 +1,6 @@
+# Vercel builds only the frontend (project Root Directory = frontend). Everything
+# else — the Python backend, the ML pipeline and its large model artifacts, docs —
+# is not part of the web build and must not be uploaded (a single model file exceeds
+# Vercel's 100 MB per-file limit and balloons the upload to gigabytes).
+/*
+!/frontend
