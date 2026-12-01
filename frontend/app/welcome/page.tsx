@@ -4,16 +4,18 @@ import { useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useSession } from "@/components/SessionProvider";
+import { DemoBase } from "@/components/dashboards/DemoBase";
 
 export default function WelcomePage() {
   const router = useRouter();
-  const { user, loading } = useSession();
+  const { user, loading, demo } = useSession();
 
   // Once the session has resolved, a signed-out visitor has nothing to see here.
   useEffect(() => {
-    if (!loading && !user) router.replace("/login");
-  }, [loading, user, router]);
+    if (!demo && !loading && !user) router.replace("/login");
+  }, [demo, loading, user, router]);
 
+  if (demo) return <DemoBase />;
   if (loading) return <p className="muted small">Loading…</p>;
   if (!user) return null;
 

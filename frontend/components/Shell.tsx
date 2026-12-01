@@ -5,6 +5,7 @@ import { usePathname, useRouter } from "next/navigation";
 import { BrandMark } from "./Brand";
 import { useSession } from "./SessionProvider";
 import { ThemeToggle } from "./ThemeToggle";
+import { DEMO_ROLES } from "@/lib/demo";
 import { SAFETY_BANNER } from "@/lib/format";
 import type { Role } from "@/lib/types";
 
@@ -68,7 +69,7 @@ function needsSafetyNotice(pathname: string): boolean {
 }
 
 export function Shell({ children }: { children: React.ReactNode }) {
-  const { user, loading, signOut } = useSession();
+  const { user, loading, signOut, demo, demoRole, setDemoRole } = useSession();
   const pathname = usePathname();
   const router = useRouter();
   const nav = user ? NAV_BY_ROLE[user.role] : PUBLIC_NAV;
@@ -87,8 +88,30 @@ export function Shell({ children }: { children: React.ReactNode }) {
             HealthLens
           </Link>
           <div className="who">
+            {demo ? (
+              <div className="roleswitch">
+                <span className="lbl">View as</span>
+                <div className="seg" role="group" aria-label="Demo persona">
+                  {DEMO_ROLES.map((r) => (
+                    <button
+                      key={r.role}
+                      type="button"
+                      aria-pressed={demoRole === r.role}
+                      onClick={() => {
+                        setDemoRole(r.role);
+                        router.push(r.landing);
+                      }}
+                    >
+                      {r.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ) : null}
             <ThemeToggle />
-            {loading ? (
+            {demo ? (
+              <span className="pill acc">{user?.display_name}</span>
+            ) : loading ? (
               <span className="small muted">Checking sign-in…</span>
             ) : user ? (
               <>

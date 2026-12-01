@@ -1,7 +1,7 @@
-import { PatientList } from "./PatientList";
+import { DoctorView } from "./DoctorView";
 
 export const metadata = { title: "My patients · HealthLens" };
 
 export default function DoctorPage() {
-  return <PatientList />;
+  return <DoctorView />;
 }
