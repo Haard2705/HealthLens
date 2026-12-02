@@ -7,7 +7,15 @@
  * (BRFSS-style prevalence, plausible clinical readings); every patient is invented.
  */
 
-import type { Role, User } from "./types";
+import type {
+  Condition,
+  Items,
+  ModelsResponse,
+  Prevalence,
+  PrevalenceGroup,
+  Role,
+  User,
+} from "./types";
 
 export const DEMO_MODE = process.env.NEXT_PUBLIC_DEMO_MODE === "1";
 
@@ -242,4 +250,149 @@ export const BASE: BaseDashboard = {
 
 export function demoDashboardFor(role: DemoRole): string {
   return DEMO_ROLES.find((r) => r.role === role)?.landing ?? "/";
+}
+
+// ---------------------------------------------------------------------------
+// Sample data for the public analytics pages (Explore, Model results, Home).
+// In the demo build these have no backend, so apiGet() resolves them from here
+// instead of fetching. Numbers are illustrative but plausible; survey patterns
+// rise with age and BMI, fall with activity. See lib/api.ts (DEMO_MODE branch).
+// ---------------------------------------------------------------------------
+
+interface CondSeed {
+  id: string;
+  display_name: string;
+  plain_name: string;
+  body_system: string;
+  auc: number;
+  sensitive: boolean;
+  base: number; // adult prevalence used to generate Explore bars
+}
+
+const COND_SEEDS: CondSeed[] = [
+  { id: "copd", display_name: "COPD", plain_name: "COPD (a long-term lung condition)", body_system: "respiratory", auc: 0.84, sensitive: false, base: 0.06 },
+  { id: "heart_disease", display_name: "Heart disease", plain_name: "heart disease", body_system: "cardiovascular", auc: 0.83, sensitive: false, base: 0.07 },
+  { id: "diabetes", display_name: "Diabetes", plain_name: "diabetes", body_system: "metabolic", auc: 0.8, sensitive: false, base: 0.11 },
+  { id: "hypertension", display_name: "Hypertension", plain_name: "high blood pressure", body_system: "cardiovascular", auc: 0.79, sensitive: false, base: 0.33 },
+  { id: "arthritis", display_name: "Arthritis", plain_name: "arthritis", body_system: "musculoskeletal", auc: 0.79, sensitive: false, base: 0.25 },
+  { id: "kidney_disease", display_name: "Chronic kidney disease", plain_name: "chronic kidney disease", body_system: "renal", auc: 0.79, sensitive: false, base: 0.03 },
+  { id: "stroke", display_name: "Stroke", plain_name: "stroke", body_system: "cardiovascular", auc: 0.78, sensitive: false, base: 0.03 },
+  { id: "depression", display_name: "Depression", plain_name: "depression", body_system: "mental_health", auc: 0.74, sensitive: true, base: 0.2 },
+  { id: "asthma", display_name: "Asthma", plain_name: "asthma", body_system: "respiratory", auc: 0.66, sensitive: false, base: 0.14 },
+];
+
+function signalFor(auc: number): "strong" | "moderate" | "weak" {
+  if (auc >= 0.8) return "strong";
+  if (auc >= 0.7) return "moderate";
+  return "weak";
+}
+
+function reasonFor(seed: CondSeed, enabled: boolean): string | null {
+  if (seed.sensitive) return "Sensitive topic — only population patterns are shown, never a personal number.";
+  if (!enabled) return "Below the 0.70 accuracy gate, so no personal estimate is shown.";
+  return null;
+}
+
+export const DEMO_CONDITIONS: Condition[] = COND_SEEDS.map((s) => {
+  const enabled = !s.sensitive && s.auc >= 0.7;
+  return {
+    id: s.id,
+    display_name: s.display_name,
+    plain_name: s.plain_name,
+    body_system: s.body_system,
+    tier: 1,
+    description: `Survey-reported ${s.plain_name}.`,
+    sensitive: s.sensitive,
+    prediction_enabled: enabled,
+    signal_strength: signalFor(s.auc),
+    reason: reasonFor(s, enabled),
+  };
+});
+
+const GROUPS: Record<string, string[]> = {
+  age_band: ["18-34", "35-49", "50-64", "65+"],
+  bmi_band: ["under 18.5", "18.5-24.9", "25-29.9", "30+"],
+  phys_active: ["active", "inactive"],
+  sex: ["female", "male"],
+};
+
+function factors(by: string, id: string): number[] {
+  if (by === "age_band") {
+    if (id === "asthma") return [1.15, 1.05, 0.95, 0.9];
+    if (id === "depression") return [1.25, 1.15, 1.0, 0.8];
+    return [0.35, 0.75, 1.35, 1.95];
+  }
+  if (by === "bmi_band") return [0.7, 0.8, 1.15, 1.65];
+  if (by === "phys_active") return [0.78, 1.3];
+  if (by === "sex") {
+    if (id === "depression") return [1.25, 0.8];
+    if (id === "heart_disease") return [0.8, 1.2];
+    return [1.0, 1.0];
+  }
+  return GROUPS[by]?.map(() => 1) ?? [];
+}
+
+function demoPrevalence(conditionId: string, by: string): Prevalence {
+  const seed = COND_SEEDS.find((c) => c.id === conditionId) ?? COND_SEEDS[2];
+  const labels = GROUPS[by] ?? GROUPS.age_band;
+  const fac = factors(by, seed.id);
+  const groups: PrevalenceGroup[] = labels.map((group, i) => {
+    const prevalence = Math.min(0.9, Math.max(0.005, seed.base * (fac[i] ?? 1)));
+    return { group, prevalence: Math.round(prevalence * 1000) / 1000, n: 48000 - i * 6000 };
+  });
+  return {
+    condition: conditionId,
+    by,
+    source: "sample",
+    note: "Illustrative sample data for the demo build.",
+    groups,
+  };
+}
+
+function demoModels(conditionId: string): ModelsResponse | undefined {
+  const seed = COND_SEEDS.find((c) => c.id === conditionId);
+  if (!seed) return undefined;
+  const auc = seed.auc;
+  const noSkill = Math.round(seed.base * (1 - seed.base) * 1000) / 1000;
+  const brier = Math.round(noSkill * 0.82 * 1000) / 1000;
+  const recall = Math.round(Math.min(0.9, 0.55 + (auc - 0.66) * 1.3) * 100) / 100;
+  const precision = Math.round((0.3 + (auc - 0.66) * 0.5) * 100) / 100;
+  return {
+    condition: conditionId,
+    metrics: {
+      condition: conditionId,
+      best_model: "logreg",
+      selection: { criterion: "validation_roc_auc" },
+      models: {
+        logreg: {
+          model: "logreg",
+          metrics: {
+            default: {
+              roc_auc: auc,
+              pr_auc: Math.round((auc - 0.12) * 100) / 100,
+              brier,
+              brier_no_skill: noSkill,
+              accuracy: Math.round((auc - 0.04) * 100) / 100,
+            },
+            recall_oriented: { recall, precision, threshold: 0.3 },
+            target_recall: 0.8,
+          },
+        },
+      },
+    },
+  };
+}
+
+/** The demo stand-in for a backend GET. Returns the payload, or undefined if unknown. */
+export function resolveDemo(path: string, params?: Record<string, unknown>): unknown {
+  if (path === "/conditions") {
+    return { items: DEMO_CONDITIONS } as Items<Condition>;
+  }
+  if (path === "/stats/prevalence") {
+    return demoPrevalence(String(params?.condition ?? "diabetes"), String(params?.by ?? "age_band"));
+  }
+  if (path === "/models") {
+    return demoModels(String(params?.condition ?? ""));
+  }
+  return undefined;
 }

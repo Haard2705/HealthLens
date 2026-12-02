@@ -72,12 +72,9 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const { user, loading, signOut, demo, demoRole, setDemoRole } = useSession();
   const pathname = usePathname();
   const router = useRouter();
-  const fullNav = user ? NAV_BY_ROLE[user.role] : PUBLIC_NAV;
-  // The demo build has no backend, so Explore and Model results (which fetch live
-  // data) would be empty — drop them from the nav to keep the walkthrough dead-end free.
-  const nav = demo
-    ? fullNav.filter((item) => item.href !== "/explore" && item.href !== "/models")
-    : fullNav;
+  // Explore and Model results work in the demo too (they read baked sample data via
+  // the DEMO_MODE branch in lib/api.ts), so the full nav is shown in every build.
+  const nav = user ? NAV_BY_ROLE[user.role] : PUBLIC_NAV;
 
   async function handleSignOut() {
     await signOut();
