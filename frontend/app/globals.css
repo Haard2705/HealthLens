@@ -336,7 +336,8 @@ a:focus-visible,
 select,
 input[type="text"],
 input[type="email"],
-input[type="password"] {
+input[type="number"],
+input[type="password"]  {
   border: 1px solid var(--line);
   background: var(--surface);
   border-radius: 6px;
@@ -1086,5 +1087,15 @@ svg .gl {
 @media (max-width: 680px) {
   .w-card.w-span2 {
     grid-column: span 1;
+  }
+}
+
+@media (max-width: 520px) {
+  .nav .wrap {
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
+  .nav a {
+    padding: 9px 10px;
   }
 }
