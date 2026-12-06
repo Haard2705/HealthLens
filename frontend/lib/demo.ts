@@ -164,19 +164,24 @@ export interface RosterRow {
   name: string;
   age: number;
   sex: string;
-  topRisk: string;
+  /** null when no estimate is available (models not loaded). */
+  topRisk: string | null;
   topRiskValue: number;
-  band: RiskBand;
+  band: RiskBand | null;
   conditions: number;
-  lastSeen: string;
+  lastSeen: string | null;
 }
 
 export interface DoctorDashboard {
   firstName: string;
-  kpis: { assigned: number; higherRisk: number; reviewsDue: number; seenThisWeek: number };
+  kpis: {
+    assigned: number;
+    higherRisk: number | null;
+    reviewsDue: number | null;
+    seenThisWeek: number | null;
+  };
   roster: RosterRow[];
 }
-
 export const DOCTOR: DoctorDashboard = {
   firstName: "Dr. Chen",
   kpis: { assigned: 6, higherRisk: 2, reviewsDue: 3, seenThisWeek: 4 },
