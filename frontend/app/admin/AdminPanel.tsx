@@ -2,10 +2,10 @@
 
 import { useSession } from "@/components/SessionProvider";
 import { DemoAdmin } from "@/components/dashboards/DemoAdmin";
-import { AdminView } from "./AdminView";
+import { LiveAdmin } from "@/components/dashboards/LiveAdmin";
 
-/** Demo build shows the sample overview; live build keeps the backend-backed admin view. */
+/** Demo build shows the sample overview; live build shows real data plus the admin tools. */
 export function AdminPanel() {
   const { demo } = useSession();
-  return demo ? <DemoAdmin /> : <AdminView />;
+  return demo ? <DemoAdmin /> : <LiveAdmin />;
 }
