@@ -41,7 +41,7 @@ export function toPatientDashboard(
   return {
     firstName: record.name.split(" ")[0],
     age: record.age,
-    sex: record.sex,
+    sex: record.sex === "F" ? "Female" : record.sex === "M" ? "Male" : record.sex,
     bmi: record.bmi,
     generalHealth: GENERAL_HEALTH[record.general_health] ?? String(record.general_health),
     risks: [], // filled in a later step from /patients/{id}/risk-context
