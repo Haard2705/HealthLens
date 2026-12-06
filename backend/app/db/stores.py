@@ -10,11 +10,13 @@ flag, and an audit insert.
 
 from __future__ import annotations
 
+import json
 from dataclasses import dataclass, replace
 from typing import Any
 
 from ..audit import AuditEvent
 from ..data.models import Patient
+from ..questionnaire import SavedQuestionnaire
 from ..storage import POSTGRES, StorageBackend
 from ..users import User, UserStore, normalize_email
 from . import queries, rows
@@ -45,6 +47,11 @@ class _Connected:
     def scalar(self, statement: str, **params: Any) -> Any:
         with self.engine.connect() as connection:
             return connection.execute(_text(statement), params).scalar()
+
+    def write_one(self, statement: str, **params: Any) -> dict[str, Any] | None:
+        with self.engine.begin() as connection:
+            row = connection.execute(_text(statement), params).mappings().first()
+            return dict(row) if row else None
 
     def write_scalar(self, statement: str, **params: Any) -> Any:
         with self.engine.begin() as connection:
@@ -150,12 +157,38 @@ class PostgresAuditStore:
         return tuple(rows.to_audit_event(r) for r in found)
 
 
+class PostgresQuestionnaireStore:
+    """Saved questionnaire answers in the ``questionnaire_answers`` table, one row per user."""
+
+    def __init__(self, engine: Any) -> None:
+        self._db = _Connected(engine)
+
+    @staticmethod
+    def _saved(row: dict[str, Any]) -> SavedQuestionnaire:
+        answers = row["answers"]
+        if isinstance(answers, str):  # some drivers hand jsonb back as text
+            answers = json.loads(answers)
+        return SavedQuestionnaire(row["user_id"], dict(answers), row["saved_at"])
+
+    def get(self, user_id: str) -> SavedQuestionnaire | None:
+        row = self._db.one(queries.SELECT_QUESTIONNAIRE, user_id=user_id)
+        return self._saved(row) if row else None
+
+    def save(self, user_id: str, answers: dict[str, Any]) -> SavedQuestionnaire:
+        row = self._db.write_one(
+            queries.UPSERT_QUESTIONNAIRE, user_id=user_id, answers=json.dumps(answers)
+        )
+        assert row is not None  # RETURNING always yields the upserted row
+        return self._saved(row)
+
+
 def open_postgres(database_url: str) -> StorageBackend:
-    """Build the three Postgres-backed stores on one shared engine."""
+    """Build the Postgres-backed stores on one shared engine."""
     engine = create_engine(database_url)
     return StorageBackend(
         name=POSTGRES,
         repo=PostgresRepository(engine),
         audit=PostgresAuditStore(engine),
         users=PostgresUserStore(engine),
+        questionnaire=PostgresQuestionnaireStore(engine),
     )
