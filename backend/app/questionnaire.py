@@ -1,9 +1,10 @@
 """Questionnaire answers a signed-in user saves about themselves (Phase 2, Task B).
 
 One saved set per user: saving again replaces the previous answers. The fields and their
-allowed values follow the canonical ML schema (``ml/src/schema.py``), so the same answers can be
-sent straight to ``POST /predict``. Nothing here is clinical record data, and the audit log
-records only that answers were saved, never the answers themselves (ADR-0014).
+allowed values follow the canonical ML schema (``ml/src/schema.py``), so apart from height and
+weight (kept only to refill the form) they map straight onto ``POST /predict``. Nothing here
+is clinical record data, and the audit log records only that answers were saved, never the
+answers themselves (ADR-0014).
 """
 
 from __future__ import annotations
@@ -24,6 +25,9 @@ class QuestionnaireAnswers(BaseModel):
     age_band: int = Field(ge=1, le=13)
     sex: Literal["male", "female"]
     bmi: float = Field(ge=10, le=100)
+    # What the person typed; kept so the form can be filled in again. Not model inputs.
+    height_cm: float | None = Field(default=None, ge=100, le=250)
+    weight_kg: float | None = Field(default=None, ge=25, le=350)
     smoker: Literal["daily", "some_days", "former", "never"] | None = None
     gen_health: int | None = Field(default=None, ge=1, le=5)
     phys_active: bool | None = None

@@ -1,5 +1,5 @@
 "use client";
- 
+
 import { useState, type FormEvent } from "react";
 import {
   AGE_BANDS,
@@ -12,21 +12,23 @@ import {
   type Answers,
   type YesNo,
 } from "@/lib/questionnaire";
- 
+
 interface Props {
   /** Called with complete answers (age, sex, height and weight are always present). */
   onSubmit: (answers: Answers) => void;
   busy?: boolean;
+  /** Previously saved answers to start from; an empty form when left out. */
+  initial?: Answers;
 }
- 
-export function QuestionnaireForm({ onSubmit, busy = false }: Props) {
-  const [answers, setAnswers] = useState<Answers>(EMPTY_ANSWERS);
+
+export function QuestionnaireForm({ onSubmit, busy = false, initial }: Props) {
+  const [answers, setAnswers] = useState<Answers>(initial ?? EMPTY_ANSWERS);
   const [problem, setProblem] = useState<string | null>(null);
- 
+
   function set<K extends keyof Answers>(key: K, value: Answers[K]) {
     setAnswers((current) => ({ ...current, [key]: value }));
   }
- 
+
   function submit(event: FormEvent) {
     event.preventDefault();
     const missing = missingRequired(answers);
@@ -37,9 +39,9 @@ export function QuestionnaireForm({ onSubmit, busy = false }: Props) {
     setProblem(null);
     onSubmit(answers);
   }
- 
+
   const bmi = bmiFrom(answers.heightCm, answers.weightKg);
- 
+
   return (
     <form className="stack" onSubmit={submit} noValidate>
       {problem && (
@@ -47,7 +49,7 @@ export function QuestionnaireForm({ onSubmit, busy = false }: Props) {
           {problem}
         </div>
       )}
- 
+
       <div className="card stack">
         <h2 style={{ fontSize: 16, margin: 0 }}>About you</h2>
         <div className="grid">
@@ -102,7 +104,7 @@ export function QuestionnaireForm({ onSubmit, busy = false }: Props) {
             : `Your BMI works out to ${bmi}.`}
         </p>
       </div>
- 
+
       <div className="card stack">
         <h2 style={{ fontSize: 16, margin: 0 }}>Habits and health</h2>
         <p className="small muted" style={{ margin: 0 }}>
@@ -135,7 +137,7 @@ export function QuestionnaireForm({ onSubmit, busy = false }: Props) {
             </select>
           </label>
         </div>
- 
+
         {YES_NO_QUESTIONS.map((q) => (
           <div className="row between" key={q.key} style={{ gap: 12 }}>
             <span className="small" id={`q-${q.key}`}>
@@ -158,7 +160,7 @@ export function QuestionnaireForm({ onSubmit, busy = false }: Props) {
           </div>
         ))}
       </div>
- 
+
       <button className="btn primary" type="submit" disabled={busy}>
         {busy ? "Working it out…" : "See my risk picture"}
       </button>
@@ -169,4 +171,3 @@ export function QuestionnaireForm({ onSubmit, busy = false }: Props) {
     </form>
   );
 }
- 

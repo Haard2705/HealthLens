@@ -88,3 +88,45 @@ export function toPredictAnswers(a: Answers): Record<string, string | number | b
   }
   return body;
 }
+
+/** What `GET /me/questionnaire` and `POST /me/questionnaire` answer with. */
+export interface SavedQuestionnaire {
+  answers: Record<string, string | number | boolean> | null;
+  saved_at: string | null;
+}
+
+/** The body for `POST /me/questionnaire`: the /predict answers plus the typed height and weight. */
+export function toSavedAnswers(a: Answers): Record<string, string | number | boolean> {
+  return {
+    ...toPredictAnswers(a),
+    height_cm: Number(a.heightCm),
+    weight_kg: Number(a.weightKg),
+  };
+}
+
+function yesNo(value: unknown): YesNo {
+  return value === true ? "yes" : value === false ? "no" : "";
+}
+
+function text(value: unknown): string {
+  return value === undefined || value === null ? "" : String(value);
+}
+
+/** Saved answers back into form state, so the form opens exactly as it was left. */
+export function fromSavedAnswers(saved: Record<string, unknown>): Answers {
+  return {
+    ageBand: text(saved.age_band),
+    sex: saved.sex === "female" || saved.sex === "male" ? saved.sex : "",
+    heightCm: text(saved.height_cm),
+    weightKg: text(saved.weight_kg),
+    smoker: SMOKER_OPTIONS.some((o) => o.value === saved.smoker)
+      ? (saved.smoker as Answers["smoker"])
+      : "",
+    genHealth: text(saved.gen_health),
+    physActive: yesNo(saved.phys_active),
+    heavyAlcohol: yesNo(saved.heavy_alcohol),
+    fruitDaily: yesNo(saved.fruit_daily),
+    vegDaily: yesNo(saved.veg_daily),
+    highChol: yesNo(saved.high_chol),
+  };
+}
