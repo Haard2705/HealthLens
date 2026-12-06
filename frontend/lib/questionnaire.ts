@@ -1,8 +1,8 @@
 // The base-user questionnaire: question options and the conversion to a /predict body.
 // Field names match the ML schema (ml/src/schema.py); the backend validates every value.
-
+ 
 export type YesNo = "" | "yes" | "no";
-
+ 
 export interface Answers {
   ageBand: string;
   sex: "" | "female" | "male";
@@ -16,12 +16,12 @@ export interface Answers {
   vegDaily: YesNo;
   highChol: YesNo;
 }
-
+ 
 export const EMPTY_ANSWERS: Answers = {
   ageBand: "", sex: "", heightCm: "", weightKg: "", smoker: "", genHealth: "",
   physActive: "", heavyAlcohol: "", fruitDaily: "", vegDaily: "", highChol: "",
 };
-
+ 
 // BRFSS five-year age bands: 1 = 18-24, then 25-29 ... 75-79, and 13 = 80 or older.
 export const AGE_BANDS: { value: string; label: string }[] = [
   { value: "1", label: "18–24" },
@@ -31,14 +31,14 @@ export const AGE_BANDS: { value: string; label: string }[] = [
   }),
   { value: "13", label: "80 or older" },
 ];
-
+ 
 export const SMOKER_OPTIONS = [
   { value: "never", label: "Never smoked" },
   { value: "former", label: "Used to smoke" },
   { value: "some_days", label: "Smoke some days" },
   { value: "daily", label: "Smoke every day" },
 ] as const;
-
+ 
 export const GEN_HEALTH_OPTIONS = [
   { value: "1", label: "Excellent" },
   { value: "2", label: "Very good" },
@@ -46,7 +46,7 @@ export const GEN_HEALTH_OPTIONS = [
   { value: "4", label: "Fair" },
   { value: "5", label: "Poor" },
 ] as const;
-
+ 
 export const YES_NO_QUESTIONS: { key: keyof Answers; field: string; question: string }[] = [
   { key: "physActive", field: "phys_active", question: "Any exercise or physical activity in the past month, outside your job?" },
   { key: "heavyAlcohol", field: "heavy_alcohol", question: "More than 14 drinks a week (men) or 7 a week (women)?" },
@@ -54,7 +54,7 @@ export const YES_NO_QUESTIONS: { key: keyof Answers; field: string; question: st
   { key: "vegDaily", field: "veg_daily", question: "Do you eat vegetables at least once a day?" },
   { key: "highChol", field: "high_chol", question: "Has a health professional told you your cholesterol is high?" },
 ];
-
+ 
 /** BMI from height in cm and weight in kg, or null if either is missing or out of range. */
 export function bmiFrom(heightCm: string, weightKg: string): number | null {
   const h = Number(heightCm);
@@ -63,7 +63,7 @@ export function bmiFrom(heightCm: string, weightKg: string): number | null {
   const bmi = w / (h / 100) ** 2;
   return Math.round(bmi * 10) / 10;
 }
-
+ 
 /** Fields a person must answer before we ask for estimates (the backend requires these three). */
 export function missingRequired(a: Answers): string[] {
   const missing: string[] = [];
@@ -72,7 +72,7 @@ export function missingRequired(a: Answers): string[] {
   if (bmiFrom(a.heightCm, a.weightKg) === null) missing.push("height and weight");
   return missing;
 }
-
+ 
 /** The answers as a /predict body (without "condition"). Unanswered questions are left out. */
 export function toPredictAnswers(a: Answers): Record<string, string | number | boolean> {
   const body: Record<string, string | number | boolean> = {
@@ -88,13 +88,13 @@ export function toPredictAnswers(a: Answers): Record<string, string | number | b
   }
   return body;
 }
-
+ 
 /** What `GET /me/questionnaire` and `POST /me/questionnaire` answer with. */
 export interface SavedQuestionnaire {
   answers: Record<string, string | number | boolean> | null;
   saved_at: string | null;
 }
-
+ 
 /** The body for `POST /me/questionnaire`: the /predict answers plus the typed height and weight. */
 export function toSavedAnswers(a: Answers): Record<string, string | number | boolean> {
   return {
@@ -103,15 +103,15 @@ export function toSavedAnswers(a: Answers): Record<string, string | number | boo
     weight_kg: Number(a.weightKg),
   };
 }
-
+ 
 function yesNo(value: unknown): YesNo {
   return value === true ? "yes" : value === false ? "no" : "";
 }
-
+ 
 function text(value: unknown): string {
   return value === undefined || value === null ? "" : String(value);
 }
-
+ 
 /** Saved answers back into form state, so the form opens exactly as it was left. */
 export function fromSavedAnswers(saved: Record<string, unknown>): Answers {
   return {
@@ -130,3 +130,4 @@ export function fromSavedAnswers(saved: Record<string, unknown>): Answers {
     highChol: yesNo(saved.high_chol),
   };
 }
+ 
