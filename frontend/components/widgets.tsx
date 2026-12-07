@@ -91,8 +91,9 @@ const SIGNAL_LABEL: Record<RiskItem["signal"], string> = {
  
 export function RiskMeter({ item }: { item: RiskItem }) {
   const pct = Math.round(item.risk * 100);
-  const typicalPct = Math.round(item.typical * 100);
- 
+  const hasTypical = typeof item.typical === "number";
+  const typicalPct = hasTypical ? Math.round((item.typical as number) * 100) : 0;
+
   return (
     <div className="w-risk">
       <div className="row between" style={{ gap: 8 }}>
@@ -114,7 +115,13 @@ export function RiskMeter({ item }: { item: RiskItem }) {
                       : "var(--accent)",
               }}
             />
-            <div className="tick" style={{ left: `${typicalPct}%` }} title={`Typical ${typicalPct}%`} />
+            {hasTypical ? (
+              <div
+                className="tick"
+                style={{ left: `${typicalPct}%` }}
+                title={`Typical ${typicalPct}%`}
+              />
+            ) : null}
           </div>
           <div className="row between small muted">
             <span>
@@ -123,14 +130,26 @@ export function RiskMeter({ item }: { item: RiskItem }) {
               </span>{" "}
               estimated{item.already ? " · already recorded" : ""}
             </span>
-            <span>typical {typicalPct}% · {SIGNAL_LABEL[item.signal]}</span>
+            <span>
+              {hasTypical ? `typical ${typicalPct}% · ` : ""}
+              {SIGNAL_LABEL[item.signal]}
+            </span>
           </div>
         </>
       ) : (
         <div className="small muted">
-          A personal number is withheld for this sensitive condition. In the survey it affects
-          about <span className="num" style={{ color: "var(--ink)" }}>{typicalPct}%</span> of people
-          your age — shown as a population pattern only.
+          A personal number is withheld for this sensitive condition
+          {hasTypical ? (
+            <>
+              . In the survey it affects about{" "}
+              <span className="num" style={{ color: "var(--ink)" }}>
+                {typicalPct}%
+              </span>{" "}
+              of people your age — shown as a population pattern only.
+            </>
+          ) : (
+            " — shown as a population pattern only."
+          )}
         </div>
       )}
     </div>

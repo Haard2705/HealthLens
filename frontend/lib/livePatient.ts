@@ -1,5 +1,5 @@
-import type { PatientDashboard, TrendSeries } from "./demo";
-import type { Medication, Observation, PatientRecord } from "./types";
+import type { PatientDashboard, RiskBand, RiskItem, TrendSeries } from "./demo";
+import type { Medication, Observation, PatientRecord, RiskScore } from "./types";
 
 // BRFSS codes general health 1 (excellent) to 5 (poor).
 const GENERAL_HEALTH: Record<number, string> = {
@@ -31,11 +31,35 @@ function trend(
   };
 }
 
-/** Turns the backend's record, medications and observations into the dashboard shape. */
+/** Absolute risk band from the model -> the dashboard's population-relative band labels. */
+function bandOf(riskBand: string | null | undefined): RiskBand {
+  if (riskBand === "high" || riskBand === "very high") return "higher";
+  if (riskBand === "low") return "lower";
+  return "typical";
+}
+
+/** `GET /me/risks` entries -> RiskMeter items (only the ones with a personal number). */
+export function toRiskItems(scores: RiskScore[]): RiskItem[] {
+  return scores
+    .filter((s) => typeof s.risk === "number")
+    .map((s) => ({
+      condition: s.condition,
+      plainName: s.display_name,
+      risk: s.risk as number,
+      typical: undefined, // the self-service score has no population baseline
+      band: bandOf(s.risk_band),
+      signal: s.signal_strength ?? "moderate",
+      personalShown: true,
+      already: s.already_diagnosed,
+    }));
+}
+
+/** Turns the backend's record, medications, observations and risks into the dashboard shape. */
 export function toPatientDashboard(
   record: PatientRecord,
   medications: Medication[],
   observations: Observation[],
+  risks: RiskScore[] = [],
 ): PatientDashboard {
   const obs = [...observations].sort((a, b) => a.date.localeCompare(b.date));
   return {
@@ -44,7 +68,7 @@ export function toPatientDashboard(
     sex: record.sex === "F" ? "Female" : record.sex === "M" ? "Male" : record.sex,
     bmi: record.bmi,
     generalHealth: GENERAL_HEALTH[record.general_health] ?? String(record.general_health),
-    risks: [], // filled in a later step from /patients/{id}/risk-context
+    risks: toRiskItems(risks),
     trends: [
       trend(obs, "systolic_bp", "Blood pressure (systolic)", "mmHg", "under 130"),
       trend(obs, "hba1c", "HbA1c", "%", "under 5.7"),

@@ -38,7 +38,7 @@ function savedLabel(savedAt: string | null): string | null {
 
 export function QuestionnairePage() {
   const router = useRouter();
-  const { user, loading, demo } = useSession();
+  const { user, loading, demo, refresh } = useSession();
   const [submitted, setSubmitted] = useState<Answers | null>(null);
   const [savedAt, setSavedAt] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -66,6 +66,13 @@ export function QuestionnairePage() {
     try {
       const result = await apiSend<SavedQuestionnaire>("POST", SAVE_PATH, toSavedAnswers(answers));
       setSavedAt(result.saved_at);
+      if (!demo) {
+        // Saving promotes a base user to a patient; refresh the session so the app sees
+        // the new role, then send them to their now-populated dashboard.
+        await refresh();
+        router.push("/me");
+        return;
+      }
     } catch (error: unknown) {
       // Still show the estimate: not being able to save should not hide the answer.
       setSaveError(errorMessage(error));
