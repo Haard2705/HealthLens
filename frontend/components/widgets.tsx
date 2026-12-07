@@ -164,11 +164,26 @@ export function Sparkline({ series }: { series: TrendSeries }) {
   const W = 260;
   const H = 72;
   const pad = 8;
+
+  // A newly registered patient has no readings yet: show a friendly empty state rather than
+  // indexing into an empty array (which would crash the whole dashboard).
+  if (series.points.length === 0) {
+    return (
+      <div className="w-spark">
+        <div className="row between" style={{ gap: 8 }}>
+          <span className="small muted">{series.label}</span>
+          <span className="small muted">No readings yet</span>
+        </div>
+        {series.target ? <span className="small muted">Target: {series.target}</span> : null}
+      </div>
+    );
+  }
+
   const values = series.points.map((p) => p.value);
   const min = Math.min(...values);
   const max = Math.max(...values);
   const range = max - min || 1;
-  const stepX = (W - pad * 2) / (series.points.length - 1);
+  const stepX = series.points.length > 1 ? (W - pad * 2) / (series.points.length - 1) : 0;
   const x = (i: number) => pad + i * stepX;
   const y = (v: number) => pad + (1 - (v - min) / range) * (H - pad * 2);
  
