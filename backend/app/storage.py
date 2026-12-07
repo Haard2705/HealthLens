@@ -14,6 +14,7 @@ from dataclasses import dataclass, field
 from .audit import AuditStore, InMemoryAuditStore
 from .config import Settings
 from .data.repository import PatientRepository, SyntheticRepository
+from .ehr import EhrStore, InMemoryEhrStore
 from .questionnaire import InMemoryQuestionnaireStore, QuestionnaireStore
 from .users import UserStore
 
@@ -30,6 +31,7 @@ class StorageBackend:
     audit: AuditStore
     users: UserStore | None = None
     questionnaire: QuestionnaireStore = field(default_factory=InMemoryQuestionnaireStore)
+    ehr: EhrStore = field(default_factory=InMemoryEhrStore)
 
 
 def open_storage(settings: Settings, repo: PatientRepository | None = None) -> StorageBackend:

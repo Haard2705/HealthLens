@@ -5,10 +5,11 @@ from __future__ import annotations
 from dataclasses import replace
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, File, Response, UploadFile
 
-from .. import audit, risk_context
+from .. import audit, ehr, risk_context
 from ..access import Access, requires
+from ..errors import patient_not_found
 from ..promotion import patient_from_answers
 from ..questionnaire import QuestionnaireAnswers, SavedQuestionnaire
 from ..schemas import MedicationOut, ObservationIn, ObservationOut, PatientRecord
@@ -59,6 +60,41 @@ def my_risks(access: PatientAccess) -> dict[str, Any]:
         state.models, state.registry, state.settings.models_path, patient
     )
     return {"items": items}
+
+
+@router.post("/ehr", status_code=201)
+async def upload_my_ehr(
+    access: PatientAccess, file: Annotated[UploadFile, File()]
+) -> dict[str, Any]:
+    """Store a PDF on the caller's record. Validated as a PDF and capped at 10 MB."""
+    patient = access.own_patient("patient.ehr.upload")
+    data = await file.read()
+    ehr.validate_pdf(file.content_type, data)
+    doc = access.state.ehr.add(
+        patient.id, file.filename or "document.pdf", ehr.PDF_CONTENT_TYPE, data
+    )
+    access.record("patient.ehr.upload", audit.ALLOWED, "ehr", doc.id, patient.id)
+    return doc.as_dict()
+
+
+@router.get("/ehr")
+def list_my_ehr(access: PatientAccess) -> dict[str, Any]:
+    patient = access.own_patient("patient.ehr.list")
+    return {"items": [d.as_dict() for d in access.state.ehr.list_for(patient.id)]}
+
+
+@router.get("/ehr/{doc_id}/file")
+def my_ehr_file(doc_id: str, access: PatientAccess) -> Response:
+    """Stream a document's bytes for inline preview. A doc the caller does not own is a 404."""
+    patient = access.own_patient("patient.ehr.read")
+    found = access.state.ehr.file(doc_id)
+    if found is None or found.patient_id != patient.id:
+        outcome = audit.NOT_FOUND if found is None else audit.DENIED
+        access.record("patient.ehr.read", outcome, "ehr", doc_id, patient.id)
+        raise patient_not_found()
+    access.record("patient.ehr.read", audit.ALLOWED, "ehr", doc_id, patient.id)
+    headers = {"Content-Disposition": f'inline; filename="{found.filename}"'}
+    return Response(content=found.data, media_type=found.content_type, headers=headers)
 
 
 def _questionnaire_out(saved: SavedQuestionnaire | None) -> dict[str, Any]:

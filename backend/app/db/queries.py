@@ -118,3 +118,18 @@ INSERT_OBSERVATION = """
     INSERT INTO observations (patient_id, observed_on, bmi, systolic_bp, hba1c)
     VALUES (:patient_id, :observed_on, :bmi, :systolic_bp, :hba1c)
 """
+
+# EHR documents (Phase 2).
+EHR_COLUMNS = "id, patient_id, filename, content_type, size_bytes, uploaded_at"
+INSERT_EHR = f"""
+    INSERT INTO ehr_documents ({EHR_COLUMNS}, data)
+    VALUES (:id, :patient_id, :filename, :content_type, :size_bytes, now(), :data)
+    RETURNING {EHR_COLUMNS}
+"""
+SELECT_EHR_FOR_PATIENT = f"""
+    SELECT {EHR_COLUMNS} FROM ehr_documents
+     WHERE patient_id = :patient_id ORDER BY uploaded_at DESC
+"""
+SELECT_EHR_FILE = """
+    SELECT patient_id, filename, content_type, data FROM ehr_documents WHERE id = :id
+"""

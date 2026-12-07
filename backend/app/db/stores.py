@@ -16,6 +16,7 @@ from typing import Any
 
 from ..audit import AuditEvent
 from ..data.models import Observation, Patient
+from ..ehr import EhrDoc, EhrFile, new_doc_id
 from ..questionnaire import SavedQuestionnaire
 from ..storage import POSTGRES, StorageBackend
 from ..users import User, UserStore, normalize_email
@@ -221,6 +222,53 @@ class PostgresQuestionnaireStore:
         return self._saved(row)
 
 
+class PostgresEhrStore:
+    """Uploaded EHR PDFs in the ``ehr_documents`` table (bytes stored as ``bytea``)."""
+
+    def __init__(self, engine: Any) -> None:
+        self._db = _Connected(engine)
+
+    @staticmethod
+    def _doc(row: dict[str, Any]) -> EhrDoc:
+        return EhrDoc(
+            id=row["id"],
+            patient_id=row["patient_id"],
+            filename=row["filename"],
+            content_type=row["content_type"],
+            size_bytes=int(row["size_bytes"]),
+            uploaded_at=row["uploaded_at"],
+        )
+
+    def add(self, patient_id: str, filename: str, content_type: str, data: bytes) -> EhrDoc:
+        row = self._db.write_one(
+            queries.INSERT_EHR,
+            id=new_doc_id(),
+            patient_id=patient_id,
+            filename=filename,
+            content_type=content_type,
+            size_bytes=len(data),
+            data=data,
+        )
+        assert row is not None  # RETURNING always yields the inserted row
+        return self._doc(row)
+
+    def list_for(self, patient_id: str) -> tuple[EhrDoc, ...]:
+        found = self._db.rows(queries.SELECT_EHR_FOR_PATIENT, patient_id=patient_id)
+        return tuple(self._doc(r) for r in found)
+
+    def file(self, doc_id: str) -> EhrFile | None:
+        row = self._db.one(queries.SELECT_EHR_FILE, id=doc_id)
+        if row is None:
+            return None
+        data = row["data"]
+        return EhrFile(
+            row["patient_id"],
+            row["filename"],
+            row["content_type"],
+            data if isinstance(data, bytes) else bytes(data),
+        )
+
+
 def open_postgres(database_url: str) -> StorageBackend:
     """Build the Postgres-backed stores on one shared engine."""
     engine = create_engine(database_url)
@@ -230,4 +278,5 @@ def open_postgres(database_url: str) -> StorageBackend:
         audit=PostgresAuditStore(engine),
         users=PostgresUserStore(engine),
         questionnaire=PostgresQuestionnaireStore(engine),
+        ehr=PostgresEhrStore(engine),
     )

@@ -257,6 +257,38 @@ def test_the_postgres_write_path_creates_updates_and_assigns(postgres_engine):
 
 @pytest.mark.integration
 @needs_postgres
+def test_the_postgres_ehr_store_roundtrips(postgres_engine):
+    from backend.app.data.models import Patient
+    from backend.app.db.stores import PostgresEhrStore, PostgresRepository
+
+    repo = PostgresRepository(postgres_engine)
+    repo.create(
+        Patient(
+            id="pt-ehr-itest",
+            name="EHR Integration",
+            age=40,
+            sex="female",
+            bmi=24.0,
+            smoking_status="never",
+            physically_active=True,
+            general_health=2,
+            conditions=(),
+            assigned_doctor="",
+            medications=(),
+            observations=(),
+            is_synthetic=False,
+        )
+    )
+    store = PostgresEhrStore(postgres_engine)
+    payload = b"%PDF-1.4 integration"
+    doc = store.add("pt-ehr-itest", "report.pdf", "application/pdf", payload)
+    assert store.list_for("pt-ehr-itest")[0].id == doc.id
+    assert store.file(doc.id).data == payload
+    assert store.file("ehr-does-not-exist") is None
+
+
+@pytest.mark.integration
+@needs_postgres
 def test_the_audit_log_can_only_grow(postgres_engine):
     from sqlalchemy import text
 
