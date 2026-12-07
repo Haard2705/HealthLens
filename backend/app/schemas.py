@@ -64,6 +64,10 @@ class UserPatch(_Strict):
     active: bool
 
 
+class AssignRequest(_Strict):
+    doctor_id: str = Field(min_length=1, max_length=64)
+
+
 class PatientSummary(_Strict):
     id: str
     name: str
