@@ -1,29 +1,40 @@
 "use client";
-
+ 
 /**
  * Small, reusable dashboard widgets shared by all four role views. They are purely
  * presentational — data in, markup out — so the same pieces work for the demo
- * fixtures now and for live API data later. Colour comes from the Direction C
- * tokens; status (risk band) always ships with a text label, never colour alone.
+ * fixtures now and for live API data later. Colour comes from the palette tokens
+ * in globals.css; status (risk band) always ships with a text label, never colour alone.
  */
-
+ 
 import type { RiskBand, RiskItem, TrendSeries } from "@/lib/demo";
-
+import { Icon, iconForLabel, type IconName } from "./Icons";
+ 
 export interface WidgetCardProps {
   title: string;
   hint?: string;
   action?: React.ReactNode;
   children: React.ReactNode;
   span?: 1 | 2;
+  /** Icon in the card header. Picked from the title when left out; null hides it. */
+  icon?: IconName | null;
 }
-
-export function WidgetCard({ title, hint, action, children, span = 1 }: WidgetCardProps) {
+ 
+export function WidgetCard({ title, hint, action, children, span = 1, icon }: WidgetCardProps) {
+  const iconName = icon === undefined ? iconForLabel(title) : icon;
   return (
     <section className={`w-card${span === 2 ? " w-span2" : ""}`}>
       <div className="w-head">
-        <div>
-          <h3>{title}</h3>
-          {hint ? <span className="small muted">{hint}</span> : null}
+        <div className="w-head-title">
+          {iconName ? (
+            <span className="chip">
+              <Icon name={iconName} size={16} />
+            </span>
+          ) : null}
+          <div>
+            <h3>{title}</h3>
+            {hint ? <span className="small muted">{hint}</span> : null}
+          </div>
         </div>
         {action}
       </div>
@@ -31,47 +42,57 @@ export function WidgetCard({ title, hint, action, children, span = 1 }: WidgetCa
     </section>
   );
 }
-
+ 
 export type Tone = "neutral" | "good" | "warn" | "bad" | "accent";
-
+ 
 export interface StatTileProps {
   label: string;
   value: string;
   sub?: string;
   tone?: Tone;
+  /** Icon chip beside the number. Picked from the label when left out; null hides it. */
+  icon?: IconName | null;
 }
-
-export function StatTile({ label, value, sub, tone = "neutral" }: StatTileProps) {
+ 
+export function StatTile({ label, value, sub, tone = "neutral", icon }: StatTileProps) {
+  const iconName = icon === undefined ? iconForLabel(label) : icon;
   return (
     <div className={`w-tile tone-${tone}`}>
-      <span className="w-tile-v num">{value}</span>
-      <span className="w-tile-l">{label}</span>
-      {sub ? <span className="w-tile-s small muted">{sub}</span> : null}
+      {iconName ? (
+        <span className="chip">
+          <Icon name={iconName} size={20} />
+        </span>
+      ) : null}
+      <div className="w-tile-text">
+        <span className="w-tile-v num">{value}</span>
+        <span className="w-tile-l">{label}</span>
+        {sub ? <span className="w-tile-s small muted">{sub}</span> : null}
+      </div>
     </div>
   );
 }
-
+ 
 const BAND_LABEL: Record<RiskBand, string> = {
   lower: "Lower than typical",
   typical: "About typical",
   higher: "Higher than typical",
 };
-
+ 
 export function BandPill({ band }: { band: RiskBand }) {
   const cls = band === "higher" ? "bad" : band === "lower" ? "ok" : "acc";
   return <span className={`pill ${cls}`}>{BAND_LABEL[band]}</span>;
 }
-
+ 
 const SIGNAL_LABEL: Record<RiskItem["signal"], string> = {
   strong: "Strong model",
   moderate: "Moderate model",
   weak: "Weak model",
 };
-
+ 
 export function RiskMeter({ item }: { item: RiskItem }) {
   const pct = Math.round(item.risk * 100);
   const typicalPct = Math.round(item.typical * 100);
-
+ 
   return (
     <div className="w-risk">
       <div className="row between" style={{ gap: 8 }}>
@@ -115,7 +136,7 @@ export function RiskMeter({ item }: { item: RiskItem }) {
     </div>
   );
 }
-
+ 
 /**
  * A single-series sparkline: 2px line, soft area fill, one dot and a direct label on
  * the latest value. One series, so no legend — the card title names it.
@@ -131,16 +152,16 @@ export function Sparkline({ series }: { series: TrendSeries }) {
   const stepX = (W - pad * 2) / (series.points.length - 1);
   const x = (i: number) => pad + i * stepX;
   const y = (v: number) => pad + (1 - (v - min) / range) * (H - pad * 2);
-
+ 
   const line = series.points.map((p, i) => `${x(i)},${y(p.value)}`).join(" ");
   const area = `${pad},${H - pad} ${line} ${x(series.points.length - 1)},${H - pad}`;
-
+ 
   const first = series.points[0].value;
   const last = series.points[series.points.length - 1].value;
   const improved = series.betterWhen === "down" ? last < first : last > first;
   const deltaTone = improved ? "var(--ok)" : "var(--up)";
   const arrow = last === first ? "→" : last < first ? "↓" : "↑";
-
+ 
   return (
     <div className="w-spark">
       <div className="row between" style={{ gap: 8 }}>
@@ -159,3 +180,4 @@ export function Sparkline({ series }: { series: TrendSeries }) {
     </div>
   );
 }
+ 
