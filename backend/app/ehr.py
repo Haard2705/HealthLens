@@ -71,6 +71,8 @@ class EhrStore(Protocol):
 
     def file(self, doc_id: str) -> EhrFile | None: ...
 
+    def delete(self, doc_id: str, patient_id: str) -> bool: ...
+
 
 class InMemoryEhrStore:
     """The default store: lives as long as the process, like the in-memory users."""
@@ -101,3 +103,11 @@ class InMemoryEhrStore:
         if doc is None:
             return None
         return EhrFile(doc.patient_id, doc.filename, doc.content_type, self._data[doc.id])
+
+    def delete(self, doc_id: str, patient_id: str) -> bool:
+        doc = self._docs.get(doc_id)
+        if doc is None or doc.patient_id != patient_id:
+            return False
+        del self._docs[doc_id]
+        self._data.pop(doc_id, None)
+        return True

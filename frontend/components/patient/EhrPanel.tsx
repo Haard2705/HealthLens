@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import { WidgetCard } from "@/components/widgets";
-import { apiBlob, apiGet, apiUpload, errorMessage } from "@/lib/api";
+import { apiBlob, apiDelete, apiGet, apiUpload, errorMessage } from "@/lib/api";
 import { useResource } from "@/lib/useResource";
 import type { EhrDoc, Items } from "@/lib/types";
 
@@ -24,6 +24,7 @@ export function EhrPanel() {
   const [error, setError] = useState<string | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [previewName, setPreviewName] = useState<string | null>(null);
+  const [previewId, setPreviewId] = useState<string | null>(null);
 
   // Clean up the object URL whenever it changes or the panel unmounts.
   useEffect(() => {
@@ -31,6 +32,27 @@ export function EhrPanel() {
       if (previewUrl) URL.revokeObjectURL(previewUrl);
     };
   }, [previewUrl]);
+
+  function closePreview() {
+    if (previewUrl) URL.revokeObjectURL(previewUrl);
+    setPreviewUrl(null);
+    setPreviewName(null);
+    setPreviewId(null);
+  }
+
+  async function remove(doc: EhrDoc) {
+    setBusy(true);
+    setError(null);
+    try {
+      await apiDelete(`/me/ehr/${doc.id}`);
+      if (previewId === doc.id) closePreview();
+      docs.reload();
+    } catch (err) {
+      setError(errorMessage(err));
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function upload(event: React.ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -57,6 +79,7 @@ export function EhrPanel() {
       if (previewUrl) URL.revokeObjectURL(previewUrl);
       setPreviewUrl(URL.createObjectURL(blob));
       setPreviewName(doc.filename);
+      setPreviewId(doc.id);
     } catch (err) {
       setError(errorMessage(err));
     }
@@ -100,9 +123,20 @@ export function EhrPanel() {
                   {sizeLabel(doc.size_bytes)} · {new Date(doc.uploaded_at).toLocaleString("en-CA")}
                 </div>
               </div>
-              <button type="button" className="btn ghost" onClick={() => preview(doc)}>
-                Preview
-              </button>
+              <div className="row" style={{ gap: 6 }}>
+                <button type="button" className="btn small" onClick={() => preview(doc)}>
+                  Preview
+                </button>
+                <button
+                  type="button"
+                  className="btn small"
+                  style={{ color: "var(--up)" }}
+                  disabled={busy}
+                  onClick={() => remove(doc)}
+                >
+                  Delete
+                </button>
+              </div>
             </div>
           ))}
         </div>
@@ -110,8 +144,11 @@ export function EhrPanel() {
 
       {previewUrl ? (
         <div style={{ marginTop: 12 }}>
-          <div className="small muted" style={{ marginBottom: 6 }}>
-            Previewing {previewName}
+          <div className="row between" style={{ marginBottom: 6, gap: 8 }}>
+            <span className="small muted">Previewing {previewName}</span>
+            <button type="button" className="btn small" onClick={closePreview}>
+              Close preview
+            </button>
           </div>
           <iframe
             title={`Preview of ${previewName ?? "document"}`}

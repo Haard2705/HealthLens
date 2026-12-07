@@ -37,42 +37,44 @@ export function AddReading({ onAdded }: { onAdded: () => void }) {
 
   return (
     <WidgetCard title="Log a reading" hint="Add a check-up and watch your trend update">
-      <form onSubmit={submit} className="reading-form">
-        <label className="field">
-          <span className="small muted">BMI</span>
-          <input
-            type="number"
-            step="0.1"
-            min={10}
-            max={100}
-            value={bmi}
-            onChange={(e) => setBmi(e.target.value)}
-            required
-          />
-        </label>
-        <label className="field">
-          <span className="small muted">Systolic BP (mmHg)</span>
-          <input
-            type="number"
-            min={70}
-            max={260}
-            value={systolic}
-            onChange={(e) => setSystolic(e.target.value)}
-            required
-          />
-        </label>
-        <label className="field">
-          <span className="small muted">HbA1c (%)</span>
-          <input
-            type="number"
-            step="0.1"
-            min={3}
-            max={20}
-            value={hba1c}
-            onChange={(e) => setHba1c(e.target.value)}
-            required
-          />
-        </label>
+      <form onSubmit={submit} className="stack" style={{ gap: 10 }}>
+        <div className="grid">
+          <label className="f">
+            BMI
+            <input
+              type="number"
+              step="0.1"
+              min={10}
+              max={100}
+              value={bmi}
+              onChange={(e) => setBmi(e.target.value)}
+              required
+            />
+          </label>
+          <label className="f">
+            Systolic BP (mmHg)
+            <input
+              type="number"
+              min={70}
+              max={260}
+              value={systolic}
+              onChange={(e) => setSystolic(e.target.value)}
+              required
+            />
+          </label>
+          <label className="f">
+            HbA1c (%)
+            <input
+              type="number"
+              step="0.1"
+              min={3}
+              max={20}
+              value={hba1c}
+              onChange={(e) => setHba1c(e.target.value)}
+              required
+            />
+          </label>
+        </div>
         <button type="submit" className="btn" disabled={busy || !ready}>
           {busy ? "Saving…" : "Add reading"}
         </button>

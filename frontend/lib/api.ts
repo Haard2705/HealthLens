@@ -159,6 +159,22 @@ export async function apiBlob(path: string, signal?: AbortSignal): Promise<Blob>
   return response.blob();
 }
 
+export async function apiDelete(path: string, signal?: AbortSignal): Promise<void> {
+  let response: Response;
+  try {
+    response = await fetch(`${BASE}${path}`, {
+      method: "DELETE",
+      credentials: "include",
+      cache: "no-store",
+      headers: { ...NGROK_HEADER },
+      signal,
+    });
+  } catch {
+    throw new ApiError(0, "network_error", "Could not reach the API. Is the backend running?");
+  }
+  if (!response.ok) throw await readError(response);
+}
+
 export function errorMessage(error: unknown): string {
   if (error instanceof ApiError) return error.message;
   if (error instanceof Error) return error.message;

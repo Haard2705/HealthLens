@@ -83,6 +83,17 @@ def list_my_ehr(access: PatientAccess) -> dict[str, Any]:
     return {"items": [d.as_dict() for d in access.state.ehr.list_for(patient.id)]}
 
 
+@router.delete("/ehr/{doc_id}", status_code=204)
+def delete_my_ehr(doc_id: str, access: PatientAccess) -> Response:
+    """Delete one of the caller's own documents. A doc the caller does not own is a 404."""
+    patient = access.own_patient("patient.ehr.delete")
+    if not access.state.ehr.delete(doc_id, patient.id):
+        access.record("patient.ehr.delete", audit.NOT_FOUND, "ehr", doc_id, patient.id)
+        raise patient_not_found()
+    access.record("patient.ehr.delete", audit.ALLOWED, "ehr", doc_id, patient.id)
+    return Response(status_code=204)
+
+
 @router.get("/ehr/{doc_id}/file")
 def my_ehr_file(doc_id: str, access: PatientAccess) -> Response:
     """Stream a document's bytes for inline preview. A doc the caller does not own is a 404."""

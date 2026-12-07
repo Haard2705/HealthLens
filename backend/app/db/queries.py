@@ -133,3 +133,6 @@ SELECT_EHR_FOR_PATIENT = f"""
 SELECT_EHR_FILE = """
     SELECT patient_id, filename, content_type, data FROM ehr_documents WHERE id = :id
 """
+DELETE_EHR = """
+    DELETE FROM ehr_documents WHERE id = :id AND patient_id = :patient_id RETURNING id
+"""
