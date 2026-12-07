@@ -193,6 +193,19 @@ def postgres_engine():
     created.dispose()
 
 
+def _purge_patient(engine, patient_id: str) -> None:
+    """Remove a patient and its child rows so integration tests leave no residue in the
+    shared CI database (other tests assert on the exact seeded counts)."""
+    from sqlalchemy import text
+
+    with engine.begin() as connection:
+        for table in ("ehr_documents", "observations", "doctor_patients", "patient_conditions"):
+            connection.execute(
+                text(f"DELETE FROM {table} WHERE patient_id = :pid"), {"pid": patient_id}
+            )
+        connection.execute(text("DELETE FROM patients WHERE id = :pid"), {"pid": patient_id})
+
+
 @pytest.mark.integration
 @needs_postgres
 def test_the_schema_applies_and_the_seed_loads(postgres_engine):
@@ -240,19 +253,22 @@ def test_the_postgres_write_path_creates_updates_and_assigns(postgres_engine):
         observations=(),
         is_synthetic=False,
     )
-    created = repo.create(patient)
-    assert created.id == "pt-itest-1"
-    assert repo.get("pt-itest-1") is not None
+    try:
+        created = repo.create(patient)
+        assert created.id == "pt-itest-1"
+        assert repo.get("pt-itest-1") is not None
 
-    obs = Observation(date="2026-12-06", bmi=29.8, systolic_bp=128, hba1c=5.9)
-    updated = repo.add_observation("pt-itest-1", obs)
-    assert any(o.date == "2026-12-06" and o.systolic_bp == 128 for o in updated.observations)
+        obs = Observation(date="2026-12-06", bmi=29.8, systolic_bp=128, hba1c=5.9)
+        updated = repo.add_observation("pt-itest-1", obs)
+        assert any(o.date == "2026-12-06" and o.systolic_bp == 128 for o in updated.observations)
 
-    repo.set_doctor("pt-itest-1", "dr-chen")
-    assert any(p.id == "pt-itest-1" for p in repo.list_for_doctor("dr-chen"))
-    repo.set_doctor("pt-itest-1", None)
-    assert all(p.id != "pt-itest-1" for p in repo.list_for_doctor("dr-chen"))
-    assert repo.get("pt-itest-1").assigned_doctor == ""
+        repo.set_doctor("pt-itest-1", "dr-chen")
+        assert any(p.id == "pt-itest-1" for p in repo.list_for_doctor("dr-chen"))
+        repo.set_doctor("pt-itest-1", None)
+        assert all(p.id != "pt-itest-1" for p in repo.list_for_doctor("dr-chen"))
+        assert repo.get("pt-itest-1").assigned_doctor == ""
+    finally:
+        _purge_patient(postgres_engine, "pt-itest-1")
 
 
 @pytest.mark.integration
@@ -262,29 +278,32 @@ def test_the_postgres_ehr_store_roundtrips(postgres_engine):
     from backend.app.db.stores import PostgresEhrStore, PostgresRepository
 
     repo = PostgresRepository(postgres_engine)
-    repo.create(
-        Patient(
-            id="pt-ehr-itest",
-            name="EHR Integration",
-            age=40,
-            sex="female",
-            bmi=24.0,
-            smoking_status="never",
-            physically_active=True,
-            general_health=2,
-            conditions=(),
-            assigned_doctor="",
-            medications=(),
-            observations=(),
-            is_synthetic=False,
+    try:
+        repo.create(
+            Patient(
+                id="pt-ehr-itest",
+                name="EHR Integration",
+                age=40,
+                sex="female",
+                bmi=24.0,
+                smoking_status="never",
+                physically_active=True,
+                general_health=2,
+                conditions=(),
+                assigned_doctor="",
+                medications=(),
+                observations=(),
+                is_synthetic=False,
+            )
         )
-    )
-    store = PostgresEhrStore(postgres_engine)
-    payload = b"%PDF-1.4 integration"
-    doc = store.add("pt-ehr-itest", "report.pdf", "application/pdf", payload)
-    assert store.list_for("pt-ehr-itest")[0].id == doc.id
-    assert store.file(doc.id).data == payload
-    assert store.file("ehr-does-not-exist") is None
+        store = PostgresEhrStore(postgres_engine)
+        payload = b"%PDF-1.4 integration"
+        doc = store.add("pt-ehr-itest", "report.pdf", "application/pdf", payload)
+        assert store.list_for("pt-ehr-itest")[0].id == doc.id
+        assert store.file(doc.id).data == payload
+        assert store.file("ehr-does-not-exist") is None
+    finally:
+        _purge_patient(postgres_engine, "pt-ehr-itest")
 
 
 @pytest.mark.integration
