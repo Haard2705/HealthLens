@@ -2,11 +2,14 @@
 
 from __future__ import annotations
 
+from dataclasses import replace
 from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends
 
+from .. import audit
 from ..access import Access, requires
+from ..promotion import patient_from_answers
 from ..questionnaire import QuestionnaireAnswers, SavedQuestionnaire
 from ..schemas import MedicationOut, ObservationOut, PatientRecord
 from ..users import Role
@@ -52,7 +55,16 @@ def my_questionnaire(access: AnyUser) -> dict[str, Any]:
 
 @router.post("/questionnaire")
 def save_my_questionnaire(body: QuestionnaireAnswers, access: SaveQuestionnaire) -> dict[str, Any]:
-    """Save (or replace) the caller's answers. Skipped questions are simply not stored."""
+    """Save the caller's answers, and on first save promote them to a real patient record.
+
+    A user with no linked record becomes a PATIENT with a new, unassigned record seeded from
+    their answers (Approach Y). Re-saving later only updates the answers.
+    """
     assert access.user is not None
-    saved = access.state.questionnaire.save(access.user.id, body.model_dump(exclude_none=True))
+    answers = body.model_dump(exclude_none=True)
+    saved = access.state.questionnaire.save(access.user.id, answers)
+    if access.user.patient_id is None:
+        patient = access.state.repo.create(patient_from_answers(access.user, answers))
+        access.state.users.add(replace(access.user, role=Role.PATIENT, patient_id=patient.id))
+        access.record("patient.promote", audit.ALLOWED, "patient", patient.id, patient.id)
     return _questionnaire_out(saved)
