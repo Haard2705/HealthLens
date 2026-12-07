@@ -11,7 +11,7 @@ from .. import audit, risk_context
 from ..access import Access, requires
 from ..promotion import patient_from_answers
 from ..questionnaire import QuestionnaireAnswers, SavedQuestionnaire
-from ..schemas import MedicationOut, ObservationOut, PatientRecord
+from ..schemas import MedicationOut, ObservationIn, ObservationOut, PatientRecord
 from ..users import Role
 
 router = APIRouter(prefix="/me", tags=["me"])
@@ -38,6 +38,16 @@ def my_medications(access: PatientAccess) -> dict[str, list[MedicationOut]]:
 def my_observations(access: PatientAccess) -> dict[str, list[ObservationOut]]:
     patient = access.own_patient("patient.observations")
     return {"items": [ObservationOut.of(o) for o in patient.observations]}
+
+
+@router.post("/observations", status_code=201)
+def log_my_observation(
+    body: ObservationIn, access: PatientAccess
+) -> dict[str, list[ObservationOut]]:
+    """Append a reading to the caller's record and return the full, updated list."""
+    patient = access.own_patient("patient.observations.add")
+    updated = access.state.repo.add_observation(patient.id, body.to_observation())
+    return {"items": [ObservationOut.of(o) for o in updated.observations]}
 
 
 @router.get("/risks")

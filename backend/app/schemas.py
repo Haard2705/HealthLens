@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from datetime import date as date_cls
 from typing import Annotated
 
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, field_validator
@@ -128,3 +129,21 @@ class TimelineEvent(_Strict):
     date: str
     type: str
     summary: str
+
+
+class ObservationIn(_Strict):
+    """A reading a patient logs. All three values are required (the observations row needs them)."""
+
+    observed_on: date_cls | None = None  # defaults to today when omitted
+    bmi: float = Field(ge=10, le=100)
+    systolic_bp: int = Field(ge=70, le=260)
+    hba1c: float = Field(ge=3, le=20)
+
+    def to_observation(self) -> Observation:
+        when = self.observed_on or date_cls.today()
+        return Observation(
+            date=when.isoformat(),
+            bmi=self.bmi,
+            systolic_bp=self.systolic_bp,
+            hba1c=self.hba1c,
+        )
