@@ -18,8 +18,16 @@ Approach: Y (registered users become real patients across roles). Unassigned →
 - [x] T9 — Admin assign UI (patients table + doctor dropdown)
 - [ ] T10 — (stretch) doctor views patient EHR — deferred
 
-## Status: all must-haves done (backend 260 tests green; frontend builds clean).
-## Next: verify end-to-end against the live stack, then deploy to Vercel for the hosted demo.
+## Status: all must-haves done; shipped via PR #33 (merged to main, production deployed).
+## Post-merge fixes in PR #34 (OPEN — merge in the morning to deploy):
+##   - fix: Sparkline crashed the live /me dashboard for a NEW patient (empty readings) → "Application error" on production. Fixed (empty-state + single-point guard).
+##   - test: Postgres integration tests now clean up (were breaking the exact-count CI test).
+
+## MORNING TO-DO (demo day):
+## 1. Merge PR #34 → wait ~2 min for Vercel production rebuild (fixes the crash).
+## 2. Ensure Docker (api) + ngrok tunnel are running (ngrok URL baked into Vercel BACKEND_URL; prod backend = local Docker via ngrok).
+## 3. Optional: purge my smoke-test patients from Supabase (smoke_*, a couple pt-* rows) so admin/doctor lists are clean.
+## 4. Demo flow: register → questionnaire → risk picture → log a reading → upload+preview EHR → admin assigns doctor → doctor sees patient.
 
 ## Notes
 <!-- append dated entries as tasks land -->
