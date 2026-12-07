@@ -7,7 +7,7 @@ from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends
 
-from .. import audit
+from .. import audit, risk_context
 from ..access import Access, requires
 from ..promotion import patient_from_answers
 from ..questionnaire import QuestionnaireAnswers, SavedQuestionnaire
@@ -38,6 +38,17 @@ def my_medications(access: PatientAccess) -> dict[str, list[MedicationOut]]:
 def my_observations(access: PatientAccess) -> dict[str, list[ObservationOut]]:
     patient = access.own_patient("patient.observations")
     return {"items": [ObservationOut.of(o) for o in patient.observations]}
+
+
+@router.get("/risks")
+def my_risks(access: PatientAccess) -> dict[str, Any]:
+    """The caller scored across every prediction-enabled condition (gate-blocked ones omitted)."""
+    patient = access.own_patient("patient.risks")
+    state = access.state
+    items = risk_context.score_patient(
+        state.models, state.registry, state.settings.models_path, patient
+    )
+    return {"items": items}
 
 
 def _questionnaire_out(saved: SavedQuestionnaire | None) -> dict[str, Any]:
