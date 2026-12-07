@@ -76,6 +76,14 @@ async function request<T>(path: string, init: RequestInit): Promise<T> {
       credentials: "include",
       cache: "no-store",
       ...init,
+      headers: {
+        // When the backend is reached through an ngrok free tunnel, ngrok serves a
+        // browser-warning interstitial for browser-like requests, which would break
+        // these proxied API calls. This header skips it. It is ignored by a backend
+        // that isn't behind ngrok, so it is safe to send unconditionally.
+        "ngrok-skip-browser-warning": "true",
+        ...init.headers,
+      },
     });
   } catch {
     throw new ApiError(0, "network_error", "Could not reach the API. Is the backend running?");
