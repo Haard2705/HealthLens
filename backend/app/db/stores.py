@@ -268,6 +268,10 @@ class PostgresEhrStore:
             data if isinstance(data, bytes) else bytes(data),
         )
 
+    def delete(self, doc_id: str, patient_id: str) -> bool:
+        row = self._db.write_one(queries.DELETE_EHR, id=doc_id, patient_id=patient_id)
+        return row is not None
+
 
 def open_postgres(database_url: str) -> StorageBackend:
     """Build the Postgres-backed stores on one shared engine."""

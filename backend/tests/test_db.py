@@ -302,6 +302,9 @@ def test_the_postgres_ehr_store_roundtrips(postgres_engine):
         assert store.list_for("pt-ehr-itest")[0].id == doc.id
         assert store.file(doc.id).data == payload
         assert store.file("ehr-does-not-exist") is None
+        assert store.delete(doc.id, "pt-other") is False  # wrong owner
+        assert store.delete(doc.id, "pt-ehr-itest") is True
+        assert store.file(doc.id) is None
     finally:
         _purge_patient(postgres_engine, "pt-ehr-itest")
 

@@ -78,7 +78,7 @@ def create_app(settings: Settings | None = None, repo: PatientRepository | None 
         CORSMiddleware,
         allow_origins=settings.cors_origin_list,
         allow_credentials=True,
-        allow_methods=["GET", "POST", "PATCH"],
+        allow_methods=["GET", "POST", "PATCH", "DELETE"],
         allow_headers=["Content-Type"],
     )
     app.middleware("http")(_request_id_middleware)

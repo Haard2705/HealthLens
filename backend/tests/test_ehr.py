@@ -36,6 +36,16 @@ def test_store_add_list_file_roundtrip() -> None:
     assert store.file(doc.id).data == PDF_BYTES
 
 
+def test_store_delete_is_owner_scoped() -> None:
+    store = InMemoryEhrStore()
+    doc = store.add("pt-1", "report.pdf", "application/pdf", PDF_BYTES)
+    assert store.delete(doc.id, "pt-2") is False  # wrong owner: not deleted
+    assert store.file(doc.id) is not None
+    assert store.delete(doc.id, "pt-1") is True
+    assert store.file(doc.id) is None
+    assert store.delete("ehr-missing", "pt-1") is False
+
+
 # ---- routes --------------------------------------------------------------------------------
 
 
@@ -74,3 +84,18 @@ def test_fetch_other_users_doc_is_404(app: FastAPI) -> None:
     doc_id = _upload(owner, "mine.pdf", PDF_BYTES).json()["id"]
     other = _patient_client(app, "other@example.com")
     assert other.get(f"{API}/me/ehr/{doc_id}/file").status_code == 404
+
+
+def test_delete_removes_the_document(app: FastAPI) -> None:
+    client = _patient_client(app, "ehrdel@example.com")
+    doc_id = _upload(client, "labs.pdf", PDF_BYTES).json()["id"]
+    assert client.delete(f"{API}/me/ehr/{doc_id}").status_code == 204
+    assert client.get(f"{API}/me/ehr").json()["items"] == []
+
+
+def test_delete_other_users_doc_is_404_and_keeps_it(app: FastAPI) -> None:
+    owner = _patient_client(app, "ehrowner2@example.com")
+    doc_id = _upload(owner, "mine.pdf", PDF_BYTES).json()["id"]
+    other = _patient_client(app, "ehrother2@example.com")
+    assert other.delete(f"{API}/me/ehr/{doc_id}").status_code == 404
+    assert any(d["id"] == doc_id for d in owner.get(f"{API}/me/ehr").json()["items"])
