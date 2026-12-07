@@ -10,6 +10,7 @@ from .audit import AuditStore
 from .config import Settings
 from .data.repository import PatientRepository
 from .models_store import ModelStore
+from .questionnaire import InMemoryQuestionnaireStore, QuestionnaireStore
 from .security import LoginRateLimiter
 from .users import UserStore
 
@@ -24,3 +25,4 @@ class AppState:
     registry: Registry
     storage: str = "memory"  # "memory" | "postgres"; see /admin/system
     models: ModelStore = field(default_factory=ModelStore)  # filled in by the lifespan
+    questionnaire: QuestionnaireStore = field(default_factory=InMemoryQuestionnaireStore)

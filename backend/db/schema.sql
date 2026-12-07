@@ -65,6 +65,14 @@ CREATE TABLE IF NOT EXISTS users (
     doctor_id     text
 );
 
+-- One saved questionnaire per user (Task B). Answers are the canonical predictor names, stored
+-- as JSON so the questionnaire can grow without a schema change. Deleting a user removes them.
+CREATE TABLE IF NOT EXISTS questionnaire_answers (
+    user_id   text PRIMARY KEY REFERENCES users (id) ON DELETE CASCADE,
+    answers   jsonb NOT NULL,
+    saved_at  timestamptz NOT NULL DEFAULT now()
+);
+
 -- Append-only audit log (ADR-0014): identifiers and actions only, never clinical content.
 -- The backend issues INSERT and SELECT against this table and nothing else; the trigger below
 -- makes that a database guarantee rather than a convention.

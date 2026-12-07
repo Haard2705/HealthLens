@@ -55,6 +55,16 @@ INSERT_USER = f"""
 """
 SET_USER_ACTIVE = "UPDATE users SET active = :active WHERE id = :id"
 
+SELECT_QUESTIONNAIRE = """
+    SELECT user_id, answers, saved_at FROM questionnaire_answers WHERE user_id = :user_id
+"""
+UPSERT_QUESTIONNAIRE = """
+    INSERT INTO questionnaire_answers (user_id, answers, saved_at)
+    VALUES (:user_id, CAST(:answers AS jsonb), now())
+    ON CONFLICT (user_id) DO UPDATE SET answers = excluded.answers, saved_at = excluded.saved_at
+    RETURNING user_id, answers, saved_at
+"""
+
 INSERT_AUDIT_EVENT = """
     INSERT INTO audit_events (
         occurred_at, actor_id, actor_role, action, resource_type, resource_id,

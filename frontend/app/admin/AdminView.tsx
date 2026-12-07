@@ -1,41 +1,14 @@
 "use client";
-
+ 
 import { useCallback, useState } from "react";
 import { useSession } from "@/components/SessionProvider";
 import { ErrorNote, Loading, SignInRequired, WrongRole } from "@/components/States";
 import { apiGet, apiSend, errorMessage } from "@/lib/api";
 import { useResource } from "@/lib/useResource";
-import { count, humanise } from "@/lib/format";
-import type { AuditEvent, Items, Role, SystemInfo, User } from "@/lib/types";
-
+import type { AuditEvent, Items, Role, User } from "@/lib/types";
+ 
 type AuditFilter = "all" | "reads" | "denied";
-
-function SystemCards({ info }: { info: SystemInfo }) {
-  const cards = [
-    { label: "Patient data", value: humanise(info.data_source), note: `${info.patient_count} demo patients` },
-    { label: "Accounts", value: count(info.user_count), note: "invite-only; nobody self-registers" },
-    {
-      label: "Prediction enabled",
-      value: `${info.conditions_prediction_enabled} of ${info.conditions_total}`,
-      note: "the rest show population analytics only",
-    },
-    { label: "Environment", value: info.environment, note: `demo domain ${info.demo_domain}` },
-  ];
-  return (
-    <div className="grid">
-      {cards.map((card) => (
-        <div className="card kpi" key={card.label}>
-          <span className="small muted">{card.label}</span>
-          <span className="v" style={{ fontSize: 20 }}>
-            {card.value}
-          </span>
-          <span className="small muted">{card.note}</span>
-        </div>
-      ))}
-    </div>
-  );
-}
-
+ 
 export function AdminView() {
   const { user, loading: sessionLoading } = useSession();
   const isAdmin = user?.role === "admin";
@@ -46,7 +19,7 @@ export function AdminView() {
   const [inviteError, setInviteError] = useState<string | null>(null);
   const [inviteOk, setInviteOk] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-
+ 
   const loadUsers = useCallback(
     (signal: AbortSignal) =>
       isAdmin
@@ -55,7 +28,7 @@ export function AdminView() {
     [isAdmin],
   );
   const users = useResource(loadUsers);
-
+ 
   const loadAudit = useCallback(
     (signal: AbortSignal) =>
       isAdmin
@@ -72,20 +45,11 @@ export function AdminView() {
     [isAdmin, filter],
   );
   const audit = useResource(loadAudit);
-
-  const loadSystem = useCallback(
-    (signal: AbortSignal) =>
-      isAdmin
-        ? apiGet<SystemInfo>("/admin/system", undefined, signal)
-        : Promise.reject(new Error("not an admin")),
-    [isAdmin],
-  );
-  const system = useResource(loadSystem);
-
+ 
   if (sessionLoading) return <Loading what="your account" />;
   if (!user) return <SignInRequired what="the admin area" />;
   if (!isAdmin) return <WrongRole expected="admin" />;
-
+ 
   async function invite(event: React.FormEvent) {
     event.preventDefault();
     setBusy(true);
@@ -108,7 +72,7 @@ export function AdminView() {
       setBusy(false);
     }
   }
-
+ 
   async function toggleActive(target: User) {
     setBusy(true);
     setInviteError(null);
@@ -124,20 +88,18 @@ export function AdminView() {
       setBusy(false);
     }
   }
-
+ 
   return (
     <div className="stack">
       <div>
         <h1 className="pt">Users and audit</h1>
         <p className="muted">
-          Accounts are invite-only: doctors and admins cannot register themselves. Every read or
-          change of patient data, and every refused attempt, lands in the audit log below.
+          Anyone can register, but only as a base account. Doctors and admins are invited here.
+          Every read or change of patient data, and every refused attempt, lands in the audit log
+          below.
         </p>
       </div>
-
-      {system.data && <SystemCards info={system.data} />}
-      {system.error && <ErrorNote message={system.error} onRetry={system.reload} />}
-
+ 
       <form className="card stack" onSubmit={invite}>
         <h2 style={{ fontSize: 16 }}>Invite a user</h2>
         <div className="row" style={{ alignItems: "flex-end" }}>
@@ -190,7 +152,7 @@ export function AdminView() {
           rather than here.
         </p>
       </form>
-
+ 
       <div className="stack" style={{ gap: 8 }}>
         <h2 style={{ fontSize: 16 }}>Accounts</h2>
         {users.loading && <Loading what="the user list" />}
@@ -240,7 +202,7 @@ export function AdminView() {
           </div>
         )}
       </div>
-
+ 
       <div className="stack" style={{ gap: 8 }}>
         <div className="row between">
           <h2 style={{ fontSize: 16 }}>Audit log</h2>
@@ -308,3 +270,4 @@ export function AdminView() {
     </div>
   );
 }
+ 

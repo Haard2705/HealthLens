@@ -44,6 +44,7 @@ def build_state(settings: Settings, repo: PatientRepository | None = None) -> Ap
         limiter=LoginRateLimiter(),
         registry=registry,
         storage=backend.name,
+        questionnaire=backend.questionnaire,
     )
 
 

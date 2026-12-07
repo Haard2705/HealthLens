@@ -1,31 +1,21 @@
-# HealthLens local stack: Postgres + FastAPI + Next.js, all three live (H04, H16, H21).
+# HealthLens local stack: FastAPI + Next.js, both pointed at ONE database — the
+# Supabase Postgres set in .env as DATABASE_URL (H04, H16, H21).
 #
 #   docker compose up --build       the whole app on http://localhost:3000
-#   docker compose up db            just Postgres, for running the apps from your shell
+#
+# There is no local Postgres container: the single source of truth is Supabase, so
+# what you register locally is the same data the team sees in the Supabase dashboard.
+# DATABASE_URL must be set in .env (see .env for how to build the string) or compose
+# stops with a message.
 #
 # The API image bakes in the model artifacts, which are gitignored, so it must be built
 # on a machine that has run the pipeline (`python -m ml.src.train`). Without them the
 # prediction endpoints answer 503 and the rest of the app still works.
 services:
-  db:
-    image: postgres:16-alpine
-    environment:
-      POSTGRES_USER: ${POSTGRES_USER:-healthlens}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-healthlens}
-      POSTGRES_DB: ${POSTGRES_DB:-healthlens}
-    ports:
-      - "${POSTGRES_PORT:-5432}:5432"
-    volumes:
-      - pgdata:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-healthlens} -d ${POSTGRES_DB:-healthlens}"]
-      interval: 5s
-      timeout: 5s
-      retries: 10
-
-  # One-shot: creates the schema and loads the demo users and synthetic patients, then
-  # exits. The API does not create its own schema, so this has to run before it serves
-  # traffic against a fresh database. Re-running it is safe (the seed upserts).
+  # One-shot: creates the schema and loads the demo users and synthetic patients into
+  # Supabase, then exits. The API does not create its own schema, so this runs first
+  # against a fresh database. Re-running it is safe (the seed upserts) and it never
+  # deletes rows people registered.
   seed:
     build:
       context: .
@@ -33,20 +23,13 @@ services:
     command: ["python", "-m", "backend.scripts.seed_db"]
     environment:
       ENV: ${ENV:-development}
-      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-healthlens}:${POSTGRES_PASSWORD:-healthlens}@db:5432/${POSTGRES_DB:-healthlens}?sslmode=disable
-      # sslmode is explicit because backend/app/db/engine.py adds sslmode=require for any
-      # host it does not recognise as local, which is right for Supabase but wrong here:
-      # "db" is a compose service name and the postgres image serves no TLS. The engine
-      # leaves an explicit value alone. Do NOT disable TLS against a hosted database.
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL in .env to your Supabase session-pooler string}
       DEMO_PASSWORD: ${DEMO_PASSWORD:-demo-password-123}
       # A real value, not ${JWT_SECRET:-}: an empty string still *sets* the variable, which
       # overrides the in-code development default and makes token signing fail at login
-      # with "HMAC key must not be empty". This value is for the local stack over
-      # synthetic data only; production sets its own via `fly secrets set`.
+      # with "HMAC key must not be empty". This value is for the local app over the shared
+      # demo data only; production sets its own secret.
       JWT_SECRET: ${JWT_SECRET:-local-compose-only-not-a-secret-0123456789abcdef}
-    depends_on:
-      db:
-        condition: service_healthy
     restart: "no"
 
   api:
@@ -55,23 +38,17 @@ services:
       dockerfile: backend/Dockerfile
     environment:
       ENV: ${ENV:-development}
-      DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-healthlens}:${POSTGRES_PASSWORD:-healthlens}@db:5432/${POSTGRES_DB:-healthlens}?sslmode=disable
-      # sslmode is explicit because backend/app/db/engine.py adds sslmode=require for any
-      # host it does not recognise as local, which is right for Supabase but wrong here:
-      # "db" is a compose service name and the postgres image serves no TLS. The engine
-      # leaves an explicit value alone. Do NOT disable TLS against a hosted database.
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL in .env to your Supabase session-pooler string}
       DEMO_PASSWORD: ${DEMO_PASSWORD:-demo-password-123}
       # A real value, not ${JWT_SECRET:-}: an empty string still *sets* the variable, which
       # overrides the in-code development default and makes token signing fail at login
-      # with "HMAC key must not be empty". This value is for the local stack over
-      # synthetic data only; production sets its own via `fly secrets set`.
+      # with "HMAC key must not be empty". This value is for the local app over the shared
+      # demo data only; production sets its own secret.
       JWT_SECRET: ${JWT_SECRET:-local-compose-only-not-a-secret-0123456789abcdef}
       CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:3000}
     ports:
       - "${API_PORT:-8000}:8000"
     depends_on:
-      db:
-        condition: service_healthy
       seed:
         condition: service_completed_successfully
 
@@ -92,6 +69,3 @@ services:
       - "${WEB_PORT:-3000}:3000"
     depends_on:
       - api
-
-volumes:
-  pgdata:

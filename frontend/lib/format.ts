@@ -8,8 +8,8 @@ export const GATE_MIN_AUC = 0.7;
 export const MIN_GROUP_SIZE = 30;
 
 export const SAFETY_BANNER =
-  "Model results are real (CDC BRFSS 2025); patients are synthetic · not medical advice";
-
+  "Survey data from CDC BRFSS 2025; patients are synthetic · not medical advice";
+  
 export function pct(value: number, decimals = 1): string {
   return `${(value * 100).toFixed(decimals)}%`;
 }

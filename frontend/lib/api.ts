@@ -6,6 +6,8 @@
  * normalised into an `ApiError` carrying the backend's `{"error":{"code","message"}}`.
  */
 
+import { DEMO_MODE, resolveDemo } from "./demo";
+
 const BASE = "/api/v1";
 
 export class ApiError extends Error {
@@ -84,6 +86,14 @@ async function request<T>(path: string, init: RequestInit): Promise<T> {
 }
 
 export function apiGet<T>(path: string, params?: QueryParams, signal?: AbortSignal): Promise<T> {
+  // Demo build has no backend: the public analytics pages read baked sample data.
+  if (DEMO_MODE) {
+    const data = resolveDemo(path, params);
+    if (data !== undefined) return Promise.resolve(data as T);
+    return Promise.reject(
+      new ApiError(404, "demo_unimplemented", "This view is not part of the demo build."),
+    );
+  }
   return request<T>(withQuery(path, params), { method: "GET", signal });
 }
 

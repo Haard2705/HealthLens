@@ -1,7 +1,7 @@
-import { MyHealth } from "./MyHealth";
+import { MeView } from "./MeView";
 
 export const metadata = { title: "My health · HealthLens" };
 
 export default function MePage() {
-  return <MyHealth />;
+  return <MeView />;
 }

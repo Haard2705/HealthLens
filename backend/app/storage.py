@@ -9,11 +9,12 @@ the synthetic patients, so a marker can `pip install` and `uvicorn` with no data
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 
 from .audit import AuditStore, InMemoryAuditStore
 from .config import Settings
 from .data.repository import PatientRepository, SyntheticRepository
+from .questionnaire import InMemoryQuestionnaireStore, QuestionnaireStore
 from .users import UserStore
 
 MEMORY = "memory"
@@ -28,6 +29,7 @@ class StorageBackend:
     repo: PatientRepository
     audit: AuditStore
     users: UserStore | None = None
+    questionnaire: QuestionnaireStore = field(default_factory=InMemoryQuestionnaireStore)
 
 
 def open_storage(settings: Settings, repo: PatientRepository | None = None) -> StorageBackend:

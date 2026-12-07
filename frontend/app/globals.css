@@ -6,76 +6,76 @@
 :root {
   --font: var(--font-plex-sans), system-ui, -apple-system, "Segoe UI", sans-serif;
   --mono: var(--font-plex-mono), ui-monospace, Consolas, monospace;
-  /* Direction C — warm & approachable: warm paper, calm sage green. */
-  --bg: #eef0ea;
-  --surface: #fbfcf9;
-  --sunk: #e4e7dd;
-  --ink: #2c342a;
-  --muted: #6d7a65;
-  --line: #cdd4c3;
-  --accent: #4f6f4a;
-  --accent-ink: #fbfcf9;
-  --accent-weak: #e2e8da;
+  /* Clinical blue: cool white and grey surfaces, one calm blue accent. */
+  --bg: #f3f5f8;
+  --surface: #ffffff;
+  --sunk: #e9edf2;
+  --ink: #1f2933;
+  --muted: #5f6b7a;
+  --line: #d5dbe3;
+  --accent: #2563a8;
+  --accent-ink: #ffffff;
+  --accent-weak: #e3ecf7;
   --up: #c4492b;
   --down: #2f6fb5;
   --warn-bg: #fbf0d3;
   --warn-ink: #654508;
   --ok: #1b7a4e;
   --ok-bg: #ddf1e6;
-  --off-bg: #e6ebed;
+  --off-bg: #e6ebf0;
   --bad: #b3261e;
   --bad-bg: #fbe4e2;
 }
-
-/* Warm-dark counterpart to Direction C. Defined twice: once for the OS preference
+ 
+/* Dark counterpart to the clinical blue palette. Defined twice: once for the OS preference
    (unless the user forced light) and once for an explicit toggle to dark, so the
    toggle wins on either OS setting. */
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #1a1d17;
-    --surface: #23271f;
-    --sunk: #2b3026;
-    --ink: #e8ece0;
-    --muted: #9aa48d;
-    --line: #363d2e;
-    --accent: #8fb382;
-    --accent-ink: #141a0f;
-    --accent-weak: #2a3222;
+    --bg: #12161c;
+    --surface: #1a2029;
+    --sunk: #222a35;
+    --ink: #e6ebf2;
+    --muted: #9aa6b5;
+    --line: #2e3845;
+    --accent: #7fb0e8;
+    --accent-ink: #0d1520;
+    --accent-weak: #1f2d40;
     --up: #f08b6a;
     --down: #74aeeb;
     --warn-bg: #3b3013;
     --warn-ink: #f1d88e;
     --ok: #5ed394;
     --ok-bg: #16382a;
-    --off-bg: #223841;
+    --off-bg: #223041;
     --bad: #ff8a80;
     --bad-bg: #40201f;
     color-scheme: dark;
   }
 }
-
+ 
 :root[data-theme="dark"] {
-  --bg: #1a1d17;
-  --surface: #23271f;
-  --sunk: #2b3026;
-  --ink: #e8ece0;
-  --muted: #9aa48d;
-  --line: #363d2e;
-  --accent: #8fb382;
-  --accent-ink: #141a0f;
-  --accent-weak: #2a3222;
+  --bg: #12161c;
+  --surface: #1a2029;
+  --sunk: #222a35;
+  --ink: #e6ebf2;
+  --muted: #9aa6b5;
+  --line: #2e3845;
+  --accent: #7fb0e8;
+  --accent-ink: #0d1520;
+  --accent-weak: #1f2d40;
   --up: #f08b6a;
   --down: #74aeeb;
   --warn-bg: #3b3013;
   --warn-ink: #f1d88e;
   --ok: #5ed394;
   --ok-bg: #16382a;
-  --off-bg: #223841;
+  --off-bg: #223041;
   --bad: #ff8a80;
   --bad-bg: #40201f;
   color-scheme: dark;
 }
-
+ 
 *,
 *::before,
 *::after {
@@ -336,7 +336,8 @@ a:focus-visible,
 select,
 input[type="text"],
 input[type="email"],
-input[type="password"] {
+input[type="number"],
+input[type="password"]  {
   border: 1px solid var(--line);
   background: var(--surface);
   border-radius: 6px;
@@ -913,3 +914,320 @@ svg .gl {
   line-height: 1;
   font-size: 15px;
 }
+
+/* ---------- dashboard widgets ---------- */
+.dash {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+.dash-head {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.dash-head .eyebrow {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--accent);
+  font-weight: 600;
+}
+.dash-head h1 {
+  font-size: 28px;
+}
+.w-grid {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+  align-items: start;
+}
+.w-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  padding: 16px 16px 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.w-card.w-span2 {
+  grid-column: span 2;
+}
+.w-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+.w-head h3 {
+  font-size: 15px;
+}
+.w-head > div:first-child {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+/* stat tiles */
+.w-tiles {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(150px, 100%), 1fr));
+}
+.w-tile {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  padding: 16px;
+  border-radius: 10px;
+  background: var(--sunk);
+  border: 1px solid transparent;
+}
+.w-tile-v {
+  font-size: 30px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+.w-tile-l {
+  font-size: 13px;
+  color: var(--muted);
+  font-weight: 500;
+}
+.w-tile-s {
+  margin-top: 2px;
+}
+.w-tile.tone-accent {
+  background: var(--accent-weak);
+}
+.w-tile.tone-accent .w-tile-v {
+  color: var(--accent);
+}
+.w-tile.tone-good {
+  background: var(--ok-bg);
+}
+.w-tile.tone-good .w-tile-v {
+  color: var(--ok);
+}
+.w-tile.tone-warn {
+  background: var(--warn-bg);
+}
+.w-tile.tone-warn .w-tile-v {
+  color: var(--warn-ink);
+}
+.w-tile.tone-bad {
+  background: var(--bad-bg);
+}
+.w-tile.tone-bad .w-tile-v {
+  color: var(--bad);
+}
+
+/* risk meters */
+.w-risk {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.w-risk + .w-risk {
+  padding-top: 13px;
+  border-top: 1px solid var(--line);
+}
+
+/* sparklines */
+.w-spark {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.w-spark + .w-spark {
+  padding-top: 13px;
+  border-top: 1px solid var(--line);
+}
+.w-spark-svg {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+
+/* role switcher (demo build) */
+.roleswitch {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.roleswitch .lbl {
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
+/* medications / simple lists inside widgets */
+.w-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+}
+.w-list .it {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--line);
+}
+.w-list .it:last-child {
+  border-bottom: 0;
+}
+.w-list .it .sub {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+@media (max-width: 680px) {
+  .w-card.w-span2 {
+    grid-column: span 1;
+  }
+}
+
+@media (max-width: 520px) {
+  .nav .wrap {
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
+  .nav a {
+    padding: 9px 10px;
+  }
+}
+
+ 
+/* ------------------------------------------------------------------
+   Style A: soft cards with icons. Rounder corners, a light shadow,
+   icon chips on tiles and card headers, pill-shaped nav tabs.
+   Kept as one block at the end so it is easy to find and adjust.
+   ------------------------------------------------------------------ */
+:root {
+  --radius: 14px;
+  --shadow: 0 1px 2px rgb(16 24 40 / 0.06), 0 2px 8px rgb(16 24 40 / 0.04);
+}
+:root[data-theme="dark"] {
+  --shadow: 0 1px 2px rgb(0 0 0 / 0.45);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --shadow: 0 1px 2px rgb(0 0 0 / 0.45);
+  }
+}
+ 
+.icon {
+  flex: none;
+}
+ 
+/* Nav: icon + label, active tab is a soft pill instead of an underline. */
+.nav .wrap {
+  gap: 4px;
+  padding-block: 8px;
+}
+.nav a {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 12px;
+  border-bottom: 0;
+  border-radius: 99px;
+}
+.nav a:hover {
+  background: var(--sunk);
+}
+.nav a[aria-current="page"] {
+  background: var(--accent-weak);
+  color: var(--accent);
+  font-weight: 600;
+}
+ 
+/* Cards and widget cards share one soft look. */
+.card,
+.w-card {
+  border-radius: var(--radius);
+  border-color: color-mix(in srgb, var(--line) 65%, transparent);
+  box-shadow: var(--shadow);
+}
+ 
+/* Icon chip: a rounded square in the weak accent, used on tiles and card headers. */
+.chip {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  width: 30px;
+  height: 30px;
+  border-radius: 9px;
+  background: var(--accent-weak);
+  color: var(--accent);
+}
+.w-head > div.w-head-title {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 10px;
+}
+.w-head-title > div {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-top: 5px;
+}
+ 
+/* Stat tiles: white surface with the chip on the left; tone colours the chip and number. */
+.w-tile {
+  flex-direction: row;
+  align-items: flex-start;
+  gap: 12px;
+  background: var(--surface);
+  border: 1px solid color-mix(in srgb, var(--line) 65%, transparent);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+}
+.w-tile .chip {
+  width: 40px;
+  height: 40px;
+  border-radius: 12px;
+}
+.w-tile-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.w-tile-v {
+  font-size: 26px;
+}
+.w-tile.tone-accent,
+.w-tile.tone-good,
+.w-tile.tone-warn,
+.w-tile.tone-bad {
+  background: var(--surface);
+}
+.w-tile.tone-good .chip {
+  background: var(--ok-bg);
+  color: var(--ok);
+}
+.w-tile.tone-warn .chip {
+  background: var(--warn-bg);
+  color: var(--warn-ink);
+}
+.w-tile.tone-bad .chip {
+  background: var(--bad-bg);
+  color: var(--bad);
+}
+ 
+/* Buttons: a little rounder, room for an icon. */
+.btn {
+  border-radius: 10px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.meter,
+.meter .f {
+  border-radius: 99px;
+}
+ 

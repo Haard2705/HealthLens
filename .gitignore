@@ -57,3 +57,5 @@ docs/P4_HealthLens.pdf
 
 # Superpowers execution scratch (ledger, briefs, review packages) — never committed
 .superpowers/
+
+.vercel
