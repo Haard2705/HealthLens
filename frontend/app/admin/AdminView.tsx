@@ -5,7 +5,12 @@ import { useSession } from "@/components/SessionProvider";
 import { ErrorNote, Loading, SignInRequired, WrongRole } from "@/components/States";
 import { apiGet, apiSend, errorMessage } from "@/lib/api";
 import { useResource } from "@/lib/useResource";
-import type { AuditEvent, Items, Role, User } from "@/lib/types";
+import type { AuditEvent, Items, PatientSummary, Role, User } from "@/lib/types";
+
+interface DoctorOption {
+  id: string;
+  name: string;
+}
  
 type AuditFilter = "all" | "reads" | "denied";
  
@@ -45,6 +50,25 @@ export function AdminView() {
     [isAdmin, filter],
   );
   const audit = useResource(loadAudit);
+
+  const loadPatients = useCallback(
+    (signal: AbortSignal) =>
+      isAdmin
+        ? apiGet<Items<PatientSummary>>("/admin/patients", undefined, signal)
+        : Promise.resolve({ items: [] }),
+    [isAdmin],
+  );
+  const patients = useResource(loadPatients);
+
+  const loadDoctors = useCallback(
+    (signal: AbortSignal) =>
+      isAdmin
+        ? apiGet<Items<DoctorOption>>("/admin/doctors", undefined, signal)
+        : Promise.resolve({ items: [] }),
+    [isAdmin],
+  );
+  const doctors = useResource(loadDoctors);
+  const [pick, setPick] = useState<Record<string, string>>({});
  
   if (sessionLoading) return <Loading what="your account" />;
   if (!user) return <SignInRequired what="the admin area" />;
@@ -89,6 +113,24 @@ export function AdminView() {
     }
   }
  
+  async function assign(patientId: string) {
+    const doctorId = pick[patientId];
+    if (!doctorId) return;
+    setBusy(true);
+    setInviteError(null);
+    try {
+      await apiSend("POST", `/admin/patients/${encodeURIComponent(patientId)}/assign`, {
+        doctor_id: doctorId,
+      });
+      patients.reload();
+      audit.reload();
+    } catch (caught: unknown) {
+      setInviteError(errorMessage(caught));
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <div className="stack">
       <div>
@@ -203,6 +245,92 @@ export function AdminView() {
         )}
       </div>
  
+      <div className="stack" style={{ gap: 8 }}>
+        <h2 style={{ fontSize: 16 }}>Patients</h2>
+        <p className="small muted">
+          Self-registered patients arrive unassigned. Assign a doctor and they appear in that
+          doctor&apos;s list.
+        </p>
+        {patients.loading && <Loading what="the patient list" />}
+        {patients.error && <ErrorNote message={patients.error} onRetry={patients.reload} />}
+        {patients.data && (
+          <div className="card tw">
+            <table>
+              <thead>
+                <tr>
+                  <th>Patient</th>
+                  <th>Age</th>
+                  <th>Conditions</th>
+                  <th>Doctor</th>
+                  <th>
+                    <span className="sr">Assign</span>
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {patients.data.items.length === 0 && (
+                  <tr>
+                    <td colSpan={5} className="muted">
+                      No patients yet.
+                    </td>
+                  </tr>
+                )}
+                {patients.data.items.map((p) => {
+                  const doctorName = doctors.data?.items.find(
+                    (d) => d.id === p.assigned_doctor,
+                  )?.name;
+                  return (
+                    <tr key={p.id}>
+                      <td>
+                        <strong>{p.name}</strong>
+                        <div className="small muted mono">
+                          {p.id}
+                          {p.is_synthetic ? " · sample" : ""}
+                        </div>
+                      </td>
+                      <td>{p.age}</td>
+                      <td className="small">{p.conditions.length || "—"}</td>
+                      <td>
+                        {p.assigned_doctor ? (
+                          <span className="pill ok">{doctorName ?? p.assigned_doctor}</span>
+                        ) : (
+                          <span className="pill warn">unassigned</span>
+                        )}
+                      </td>
+                      <td className="r">
+                        <div className="row" style={{ gap: 6, justifyContent: "flex-end" }}>
+                          <select
+                            value={pick[p.id] ?? ""}
+                            onChange={(e) =>
+                              setPick((cur) => ({ ...cur, [p.id]: e.target.value }))
+                            }
+                          >
+                            <option value="">Choose doctor…</option>
+                            {doctors.data?.items.map((d) => (
+                              <option key={d.id} value={d.id}>
+                                {d.name}
+                              </option>
+                            ))}
+                          </select>
+                          <button
+                            className="btn small"
+                            type="button"
+                            disabled={busy || !pick[p.id]}
+                            onClick={() => assign(p.id)}
+                          >
+                            Assign
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
+      </div>
+
       <div className="stack" style={{ gap: 8 }}>
         <div className="row between">
           <h2 style={{ fontSize: 16 }}>Audit log</h2>
