@@ -11,12 +11,15 @@ Approach: Y (registered users become real patients across roles). Unassigned →
 - [x] T2 — Promote base user → patient on questionnaire completion — idempotent
 - [x] T3 — GET /me/risks (score me) — reuses gate+estimate, omits blocked/unavailable
 - [x] T4 — POST /me/observations (log a reading) — validated, persisted
-- [ ] T5 — EHR upload / list / preview (Postgres table)
-- [ ] T6 — POST /admin/patients/{id}/assign (admin assigns doctor)
-- [ ] T7 — Frontend API helpers + types
-- [ ] T8 — Patient dashboard interactivity (score, readings, EHR)
-- [ ] T9 — Admin assign UI
-- [ ] T10 — (stretch) doctor views patient EHR
+- [x] T5 — EHR upload / list / preview (Postgres table) — validated, owner-scoped, audited
+- [x] T6 — POST /admin/patients/{id}/assign (admin assigns doctor) — + GET /admin/patients, /admin/doctors
+- [x] T7 — Frontend API helpers (apiUpload/apiBlob) + types (RiskScore, EhrDoc)
+- [x] T8 — Patient dashboard interactivity (score, readings, EHR preview); questionnaire→refresh→/me
+- [x] T9 — Admin assign UI (patients table + doctor dropdown)
+- [ ] T10 — (stretch) doctor views patient EHR — deferred
+
+## Status: all must-haves done (backend 260 tests green; frontend builds clean).
+## Next: verify end-to-end against the live stack, then deploy to Vercel for the hosted demo.
 
 ## Notes
 <!-- append dated entries as tasks land -->
