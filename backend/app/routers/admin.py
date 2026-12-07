@@ -8,10 +8,17 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Query
 
-from .. import catalog
+from .. import audit, catalog
 from ..access import Access, requires
 from ..errors import AppError
-from ..schemas import InviteRequest, PatientRecord, UserOut, UserPatch
+from ..schemas import (
+    AssignRequest,
+    InviteRequest,
+    PatientRecord,
+    PatientSummary,
+    UserOut,
+    UserPatch,
+)
 from ..users import DEMO_DOMAIN, Role, User
 
 router = APIRouter(prefix="/admin", tags=["admin"])
@@ -29,6 +36,16 @@ InviteAdmin = _admin("user.invite", "user")
 UpdateAdmin = _admin("user.update", "user")
 AuditAdmin = _admin("audit.read", "audit")
 SystemAdmin = _admin("system.read", "system")
+PatientListAdmin = _admin("patient.list", "patient")
+AssignAdmin = _admin()
+
+
+def _known_doctors(access: Access) -> list[dict[str, str]]:
+    seen: dict[str, str] = {}
+    for user in access.state.users.all():
+        if user.role is Role.DOCTOR and user.doctor_id:
+            seen.setdefault(user.doctor_id, user.display_name)
+    return [{"id": doctor_id, "name": name} for doctor_id, name in seen.items()]
 
 
 @router.get("/users")
@@ -94,9 +111,31 @@ def read_audit(
     return {"items": [e.as_dict() for e in newest_first]}
 
 
+@router.get("/patients")
+def list_patients(access: PatientListAdmin) -> dict:
+    """Every patient, including self-registered ones still awaiting a doctor."""
+    return {"items": [PatientSummary.of(p) for p in access.state.repo.list_all()]}
+
+
+@router.get("/doctors")
+def list_doctors(access: PlainAdmin) -> dict:
+    return {"items": _known_doctors(access)}
+
+
 @router.get("/patients/{patient_id}", response_model=PatientRecord)
 def read_patient(patient_id: str, access: PlainAdmin) -> PatientRecord:
     return PatientRecord.of(access.patient(patient_id, "patient.read"))
+
+
+@router.post("/patients/{patient_id}/assign", response_model=PatientRecord)
+def assign_doctor(patient_id: str, body: AssignRequest, access: AssignAdmin) -> PatientRecord:
+    """Assign a doctor to a patient. The patient must exist and the doctor must be known."""
+    patient = access.patient(patient_id, "patient.assign")
+    if body.doctor_id not in {d["id"] for d in _known_doctors(access)}:
+        raise AppError(422, "validation_error", "doctor_id must reference an existing doctor.")
+    updated = access.state.repo.set_doctor(patient.id, body.doctor_id)
+    access.record("patient.assign", audit.ALLOWED, "patient", patient.id, patient.id)
+    return PatientRecord.of(updated)
 
 
 @router.get("/system")

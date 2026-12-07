@@ -138,6 +138,26 @@ export interface Items<T> {
   items: T[];
 }
 
+/** One entry from `GET /me/risks`: a scored condition, or an already-diagnosed marker. */
+export interface RiskScore {
+  condition: string;
+  display_name: string;
+  already_diagnosed: boolean;
+  /** Absent for an already-diagnosed condition (no personal number is shown). */
+  risk?: number;
+  risk_band?: string | null;
+  signal_strength?: "strong" | "moderate" | "weak" | null;
+}
+
+/** Metadata for one uploaded EHR document (`GET /me/ehr`). */
+export interface EhrDoc {
+  id: string;
+  filename: string;
+  content_type: string;
+  size_bytes: number;
+  uploaded_at: string;
+}
+
 /** `POST /predict` and `GET /patients/{id}/risk-context`. */
 export interface RiskContribution {
   feature: string;

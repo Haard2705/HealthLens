@@ -45,6 +45,7 @@ def build_state(settings: Settings, repo: PatientRepository | None = None) -> Ap
         registry=registry,
         storage=backend.name,
         questionnaire=backend.questionnaire,
+        ehr=backend.ehr,
     )
 
 

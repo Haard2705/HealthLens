@@ -2,6 +2,8 @@
 
 import type { PatientDashboard } from "@/lib/demo";
 import { RiskMeter, Sparkline, StatTile, WidgetCard } from "@/components/widgets";
+import { AddReading } from "@/components/patient/AddReading";
+import { EhrPanel } from "@/components/patient/EhrPanel";
 
 /** "trending down/up/steady" from the BMI trend, instead of a fixed label. */
 function bmiTrend(p: PatientDashboard): { sub: string; tone: "good" | "warn" | "neutral" } {
@@ -13,7 +15,14 @@ function bmiTrend(p: PatientDashboard): { sub: string; tone: "good" | "warn" | "
   return { sub: "steady", tone: "neutral" };
 }
 
-export function PatientDashboardView({ data: p }: { data: PatientDashboard }) {
+export function PatientDashboardView({
+  data: p,
+  onChanged,
+}: {
+  data: PatientDashboard;
+  /** Present on the live dashboard only: enables logging readings and uploading records. */
+  onChanged?: () => void;
+}) {
   const higher = p.risks.filter((r) => r.band === "higher" && r.personalShown).length;
   const bmi = bmiTrend(p);
   const hasRisks = p.risks.length > 0;
@@ -103,6 +112,9 @@ export function PatientDashboardView({ data: p }: { data: PatientDashboard }) {
             </div>
           )}
         </WidgetCard>
+
+        {onChanged ? <AddReading onAdded={onChanged} /> : null}
+        {onChanged ? <EhrPanel /> : null}
       </div>
 
       <div className="alert">

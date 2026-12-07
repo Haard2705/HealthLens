@@ -1,6 +1,7 @@
 # Backend runtime deps (H16). Dev/test tooling lives in ../requirements-dev.txt.
 fastapi>=0.115
 uvicorn[standard]>=0.30
+python-multipart>=0.0.9  # EHR PDF uploads (multipart/form-data)
 pydantic-settings>=2.4
 argon2-cffi>=23.1
 PyJWT>=2.9

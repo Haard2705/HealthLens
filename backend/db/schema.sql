@@ -73,6 +73,19 @@ CREATE TABLE IF NOT EXISTS questionnaire_answers (
     saved_at  timestamptz NOT NULL DEFAULT now()
 );
 
+-- Uploaded EHR documents (Phase 2): the PDF bytes plus small metadata. Preview only — the
+-- backend never parses them. One row per upload, owned by a patient.
+CREATE TABLE IF NOT EXISTS ehr_documents (
+    id           text PRIMARY KEY,
+    patient_id   text NOT NULL REFERENCES patients(id) ON DELETE CASCADE,
+    filename     text NOT NULL,
+    content_type text NOT NULL,
+    size_bytes   integer NOT NULL,
+    uploaded_at  timestamptz NOT NULL DEFAULT now(),
+    data         bytea NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ehr_documents_patient_idx ON ehr_documents (patient_id);
+
 -- Append-only audit log (ADR-0014): identifiers and actions only, never clinical content.
 -- The backend issues INSERT and SELECT against this table and nothing else; the trigger below
 -- makes that a database guarantee rather than a convention.

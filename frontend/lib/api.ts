@@ -10,6 +10,10 @@ import { DEMO_MODE, resolveDemo } from "./demo";
 
 const BASE = "/api/v1";
 
+// Sent on every request so a backend reached through an ngrok free tunnel skips its
+// browser-warning interstitial. Harmless when the backend is not behind ngrok.
+const NGROK_HEADER = { "ngrok-skip-browser-warning": "true" } as const;
+
 export class ApiError extends Error {
   readonly status: number;
   readonly code: string;
@@ -117,6 +121,42 @@ export function apiSend<T>(
     headers: body === undefined ? undefined : { "Content-Type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
   });
+}
+
+export async function apiUpload<T>(path: string, form: FormData, signal?: AbortSignal): Promise<T> {
+  // No Content-Type header: the browser sets multipart/form-data with the boundary itself.
+  let response: Response;
+  try {
+    response = await fetch(`${BASE}${path}`, {
+      method: "POST",
+      credentials: "include",
+      cache: "no-store",
+      headers: { ...NGROK_HEADER },
+      body: form,
+      signal,
+    });
+  } catch {
+    throw new ApiError(0, "network_error", "Could not reach the API. Is the backend running?");
+  }
+  if (!response.ok) throw await readError(response);
+  return (await response.json()) as T;
+}
+
+export async function apiBlob(path: string, signal?: AbortSignal): Promise<Blob> {
+  let response: Response;
+  try {
+    response = await fetch(`${BASE}${path}`, {
+      method: "GET",
+      credentials: "include",
+      cache: "no-store",
+      headers: { ...NGROK_HEADER },
+      signal,
+    });
+  } catch {
+    throw new ApiError(0, "network_error", "Could not reach the API. Is the backend running?");
+  }
+  if (!response.ok) throw await readError(response);
+  return response.blob();
 }
 
 export function errorMessage(error: unknown): string {

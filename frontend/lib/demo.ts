@@ -71,8 +71,8 @@ export interface RiskItem {
   plainName: string;
   /** Estimated probability, 0..1. */
   risk: number;
-  /** Population average for someone in the same age/BMI band, 0..1. */
-  typical: number;
+  /** Population average for someone in the same age/BMI band, 0..1. Omitted when unknown. */
+  typical?: number;
   band: RiskBand;
   signal: "strong" | "moderate" | "weak";
   /** Sensitive conditions only show population context, never a personal number. */

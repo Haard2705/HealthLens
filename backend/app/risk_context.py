@@ -15,8 +15,10 @@ import pandas as pd
 
 from ml.src.registry import Registry
 
-from . import featurespec, stats
+from . import catalog, featurespec, predict, stats
 from .data.models import Patient
+from .errors import AppError
+from .models_store import ModelStore
 
 # BRFSS age categories: 1 = 18-24, then five-year bands, 13 = 80 or older.
 FIRST_BAND_MAX_AGE = 24
@@ -56,6 +58,34 @@ def supported_answers(
     """``answers_from_record`` narrowed to the answers this model actually asks for."""
     wanted = {entry["name"] for entry in featurespec.answerable(feature_spec)}
     return {k: v for k, v in answers_from_record(patient, registry).items() if k in wanted}
+
+
+def score_patient(
+    store: ModelStore, registry: Registry, models_path: Path, patient: Patient
+) -> list[dict[str, Any]]:
+    """Score every condition for this patient: a number where one can be shown, a
+    ``already_diagnosed`` marker where the record already lists it, and nothing at all for a
+    condition the release gate blocks or whose model is unavailable (never an error)."""
+    results: list[dict[str, Any]] = []
+    for condition in registry.conditions:
+        if condition.id in patient.conditions:
+            results.append(
+                {
+                    "condition": condition.id,
+                    "display_name": condition.display_name,
+                    "already_diagnosed": True,
+                }
+            )
+            continue
+        gate = catalog.gate_entry(models_path, condition.id)
+        try:
+            model = predict.usable_model(store, gate, condition)
+            answers = supported_answers(patient, registry, model.feature_spec)
+            payload = predict.estimate(model, condition, gate, answers, registry)
+        except AppError:
+            continue  # gate-blocked, no model, or not scorable from the record -> omit
+        results.append({**payload, "already_diagnosed": False})
+    return results
 
 
 # --------------------------------------------------------------------------

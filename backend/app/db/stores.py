@@ -15,7 +15,8 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 from ..audit import AuditEvent
-from ..data.models import Patient
+from ..data.models import Observation, Patient
+from ..ehr import EhrDoc, EhrFile, new_doc_id
 from ..questionnaire import SavedQuestionnaire
 from ..storage import POSTGRES, StorageBackend
 from ..users import User, UserStore, normalize_email
@@ -95,6 +96,45 @@ class PostgresRepository:
         found = self._db.rows(queries.SELECT_PATIENTS_FOR_DOCTOR, doctor_id=doctor_id)
         patients = (self._hydrate(r) for r in found)
         return tuple(p for p in patients if rows.matches_doctor(p, query))
+
+    def create(self, patient: Patient) -> Patient:
+        self._db.execute(queries.INSERT_PATIENT, **rows.patient_params(patient))
+        for condition_id in patient.conditions:
+            self._db.execute(
+                queries.INSERT_CONDITION, patient_id=patient.id, condition_id=condition_id
+            )
+        if patient.assigned_doctor:
+            self._db.execute(
+                queries.INSERT_ASSIGNMENT,
+                doctor_id=patient.assigned_doctor,
+                patient_id=patient.id,
+            )
+        got = self.get(patient.id)
+        assert got is not None  # just inserted
+        return got
+
+    def add_observation(self, patient_id: str, obs: Observation) -> Patient:
+        self._db.execute(
+            queries.INSERT_OBSERVATION,
+            patient_id=patient_id,
+            observed_on=obs.date,
+            bmi=obs.bmi,
+            systolic_bp=obs.systolic_bp,
+            hba1c=obs.hba1c,
+        )
+        got = self.get(patient_id)
+        if got is None:
+            raise KeyError(patient_id)
+        return got
+
+    def set_doctor(self, patient_id: str, doctor_id: str | None) -> Patient:
+        self._db.execute(queries.DELETE_ASSIGNMENTS, patient_id=patient_id)
+        if doctor_id:
+            self._db.execute(queries.INSERT_ASSIGNMENT, doctor_id=doctor_id, patient_id=patient_id)
+        got = self.get(patient_id)
+        if got is None:
+            raise KeyError(patient_id)
+        return got
 
 
 class PostgresUserStore(UserStore):
@@ -182,6 +222,53 @@ class PostgresQuestionnaireStore:
         return self._saved(row)
 
 
+class PostgresEhrStore:
+    """Uploaded EHR PDFs in the ``ehr_documents`` table (bytes stored as ``bytea``)."""
+
+    def __init__(self, engine: Any) -> None:
+        self._db = _Connected(engine)
+
+    @staticmethod
+    def _doc(row: dict[str, Any]) -> EhrDoc:
+        return EhrDoc(
+            id=row["id"],
+            patient_id=row["patient_id"],
+            filename=row["filename"],
+            content_type=row["content_type"],
+            size_bytes=int(row["size_bytes"]),
+            uploaded_at=row["uploaded_at"],
+        )
+
+    def add(self, patient_id: str, filename: str, content_type: str, data: bytes) -> EhrDoc:
+        row = self._db.write_one(
+            queries.INSERT_EHR,
+            id=new_doc_id(),
+            patient_id=patient_id,
+            filename=filename,
+            content_type=content_type,
+            size_bytes=len(data),
+            data=data,
+        )
+        assert row is not None  # RETURNING always yields the inserted row
+        return self._doc(row)
+
+    def list_for(self, patient_id: str) -> tuple[EhrDoc, ...]:
+        found = self._db.rows(queries.SELECT_EHR_FOR_PATIENT, patient_id=patient_id)
+        return tuple(self._doc(r) for r in found)
+
+    def file(self, doc_id: str) -> EhrFile | None:
+        row = self._db.one(queries.SELECT_EHR_FILE, id=doc_id)
+        if row is None:
+            return None
+        data = row["data"]
+        return EhrFile(
+            row["patient_id"],
+            row["filename"],
+            row["content_type"],
+            data if isinstance(data, bytes) else bytes(data),
+        )
+
+
 def open_postgres(database_url: str) -> StorageBackend:
     """Build the Postgres-backed stores on one shared engine."""
     engine = create_engine(database_url)
@@ -191,4 +278,5 @@ def open_postgres(database_url: str) -> StorageBackend:
         audit=PostgresAuditStore(engine),
         users=PostgresUserStore(engine),
         questionnaire=PostgresQuestionnaireStore(engine),
+        ehr=PostgresEhrStore(engine),
     )
