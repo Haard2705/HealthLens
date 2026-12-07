@@ -15,7 +15,7 @@ from dataclasses import dataclass, replace
 from typing import Any
 
 from ..audit import AuditEvent
-from ..data.models import Patient
+from ..data.models import Observation, Patient
 from ..questionnaire import SavedQuestionnaire
 from ..storage import POSTGRES, StorageBackend
 from ..users import User, UserStore, normalize_email
@@ -95,6 +95,45 @@ class PostgresRepository:
         found = self._db.rows(queries.SELECT_PATIENTS_FOR_DOCTOR, doctor_id=doctor_id)
         patients = (self._hydrate(r) for r in found)
         return tuple(p for p in patients if rows.matches_doctor(p, query))
+
+    def create(self, patient: Patient) -> Patient:
+        self._db.execute(queries.INSERT_PATIENT, **rows.patient_params(patient))
+        for condition_id in patient.conditions:
+            self._db.execute(
+                queries.INSERT_CONDITION, patient_id=patient.id, condition_id=condition_id
+            )
+        if patient.assigned_doctor:
+            self._db.execute(
+                queries.INSERT_ASSIGNMENT,
+                doctor_id=patient.assigned_doctor,
+                patient_id=patient.id,
+            )
+        got = self.get(patient.id)
+        assert got is not None  # just inserted
+        return got
+
+    def add_observation(self, patient_id: str, obs: Observation) -> Patient:
+        self._db.execute(
+            queries.INSERT_OBSERVATION,
+            patient_id=patient_id,
+            observed_on=obs.date,
+            bmi=obs.bmi,
+            systolic_bp=obs.systolic_bp,
+            hba1c=obs.hba1c,
+        )
+        got = self.get(patient_id)
+        if got is None:
+            raise KeyError(patient_id)
+        return got
+
+    def set_doctor(self, patient_id: str, doctor_id: str | None) -> Patient:
+        self._db.execute(queries.DELETE_ASSIGNMENTS, patient_id=patient_id)
+        if doctor_id:
+            self._db.execute(queries.INSERT_ASSIGNMENT, doctor_id=doctor_id, patient_id=patient_id)
+        got = self.get(patient_id)
+        if got is None:
+            raise KeyError(patient_id)
+        return got
 
 
 class PostgresUserStore(UserStore):

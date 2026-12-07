@@ -220,6 +220,43 @@ def test_the_postgres_repository_matches_the_synthetic_one(postgres_engine):
 
 @pytest.mark.integration
 @needs_postgres
+def test_the_postgres_write_path_creates_updates_and_assigns(postgres_engine):
+    from backend.app.data.models import Observation, Patient
+    from backend.app.db.stores import PostgresRepository
+
+    repo = PostgresRepository(postgres_engine)
+    patient = Patient(
+        id="pt-itest-1",
+        name="Integration Patient",
+        age=50,
+        sex="male",
+        bmi=30.1,
+        smoking_status="former",
+        physically_active=False,
+        general_health=3,
+        conditions=(),
+        assigned_doctor="",
+        medications=(),
+        observations=(),
+        is_synthetic=False,
+    )
+    created = repo.create(patient)
+    assert created.id == "pt-itest-1"
+    assert repo.get("pt-itest-1") is not None
+
+    obs = Observation(date="2026-12-06", bmi=29.8, systolic_bp=128, hba1c=5.9)
+    updated = repo.add_observation("pt-itest-1", obs)
+    assert any(o.date == "2026-12-06" and o.systolic_bp == 128 for o in updated.observations)
+
+    repo.set_doctor("pt-itest-1", "dr-chen")
+    assert any(p.id == "pt-itest-1" for p in repo.list_for_doctor("dr-chen"))
+    repo.set_doctor("pt-itest-1", None)
+    assert all(p.id != "pt-itest-1" for p in repo.list_for_doctor("dr-chen"))
+    assert repo.get("pt-itest-1").assigned_doctor == ""
+
+
+@pytest.mark.integration
+@needs_postgres
 def test_the_audit_log_can_only_grow(postgres_engine):
     from sqlalchemy import text
 

@@ -103,6 +103,7 @@ INSERT_ASSIGNMENT = """
     INSERT INTO doctor_patients (doctor_id, patient_id) VALUES (:doctor_id, :patient_id)
     ON CONFLICT DO NOTHING
 """
+DELETE_ASSIGNMENTS = "DELETE FROM doctor_patients WHERE patient_id = :patient_id"
 INSERT_CONDITION = """
     INSERT INTO patient_conditions (patient_id, condition_id) VALUES (:patient_id, :condition_id)
     ON CONFLICT DO NOTHING
